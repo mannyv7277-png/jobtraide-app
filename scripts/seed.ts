@@ -18,7 +18,6 @@ import { fromZonedTime } from "date-fns-tz";
 import { Client } from "pg";
 import { buildProvisioningCatalog } from "../src/lib/provisioning";
 import { getTradePreset } from "../src/config/trade-presets";
-import seedGraph from "../src/lib/workflows/templates/new-lead-qualify-book.json";
 
 const DATABASE_URL = process.env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const SUPABASE_URL = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -330,6 +329,16 @@ async function seedTenant(db: Db, spec: TenantSpec, adminUserId: string) {
   // provision_workspace: stages, agents, rules, automations, divisions, terminology
   const catalog = buildProvisioningCatalog(spec.preset, { ownerDisplayName: spec.owner.first });
   await db.query(`select provision_workspace($1, $2::jsonb)`, [wsId, JSON.stringify(catalog)]);
+  // Weather location + a mock forecast (mock mode): tomorrow is a bad day for outdoor work.
+  const coords = spec.slug === "summit-ridge" ? { lat: 37.76, lon: -122.42 } : { lat: 33.49, lon: -111.93 };
+  const badDay =
+    spec.slug === "summit-ridge"
+      ? { rain_probability_pct: 85, wind_mph: 18, temp_min_f: 52, temp_max_f: 60 }
+      : { rain_probability_pct: 5, wind_mph: 6, temp_min_f: 82, temp_max_f: 106 };
+  await db.query(`update workspaces set weather = weather || $2::jsonb where id = $1`, [
+    wsId,
+    JSON.stringify({ ...coords, mock_forecast: { [localDate(tz, 1)]: badDay } }),
+  ]);
 
   // People ---------------------------------------------------------------------------------
   const ownerEmail = `${spec.owner.first.toLowerCase()}@${spec.emailDomain}`;
@@ -1003,24 +1012,14 @@ async function seedTenant(db: Db, spec: TenantSpec, adminUserId: string) {
     await db.query(`update automations set enabled = (key <> 'review_reply_drafts') where workspace_id = $1`, [wsId]);
   }
 
-  // Seed workflow (14.4) and link it to the web-lead automation
-  const wfId = await insert(db, "workflows", {
-    workspace_id: wsId,
-    name: `New lead → qualify → book ${preset.terminology.site_visit.toLowerCase()}`,
-    owner_agent_id: agentId("lead_responder"),
-    status: "active",
-    trigger_type: "lead_received",
-    trigger_config: { sources: ["meta", "google", "website"] },
-    graph_json: seedGraph,
-    published_graph_json: seedGraph,
-    created_by_user_id: ownerId,
-  });
-  await db.query(`update automations set workflow_id = $2 where workspace_id = $1 and key = 'web_lead_intake'`, [wsId, wfId]);
+  // Provisioning created one active workflow per automation; the web-lead one is the seed graph (14.4).
+  const wfId = (await db.query(`select workflow_id as id from automations where workspace_id = $1 and key = 'web_lead_intake'`, [wsId])).rows[0]?.id as string;
+  await db.query(`update workflows set created_by_user_id = $2 where workspace_id = $1`, [wsId, ownerId]);
 
   // Workflow runs this month (~2,190 at ~98.6% success for the full-scale tenant) — generated in SQL
   const totalRuns = Math.round(2190 * spec.scale);
   await db.query(
-    `with a as (select id, agent_id, row_number() over (order by position) - 1 as rn, count(*) over () as cnt
+    `with a as (select id, agent_id, workflow_id, row_number() over (order by position) - 1 as rn, count(*) over () as cnt
                 from automations where workspace_id = $1 and enabled)
      insert into workflow_runs (workspace_id, automation_id, agent_id, status, trigger_event, started_at, finished_at, needed_human, pipeline_value_cents, workflow_id)
      select $1, a.id, a.agent_id,
@@ -1029,12 +1028,13 @@ async function seedTenant(db: Db, spec: TenantSpec, adminUserId: string) {
             ts, ts + interval '40 seconds',
             (g % 37 = 0),
             case when g % 5 = 0 then (g % 9 + 1) * 250000 else null end,
-            case when a.rn = 2 then $3::uuid else null end
+            a.workflow_id
      from generate_series(1, $2::int) g
      join a on a.rn = g % a.cnt
      cross join lateral (select date_trunc('month', now()) + (random() * (now() - date_trunc('month', now()))) as ts) t`,
-    [wsId, totalRuns, wfId],
+    [wsId, totalRuns],
   );
+  void wfId;
 
   // Platform admin can see every workspace via RLS; no membership needed.
   void adminUserId;

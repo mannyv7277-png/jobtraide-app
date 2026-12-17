@@ -3,6 +3,8 @@ import { AUTOMATIONS, SUPERVISOR_RULE_DEFAULTS } from "@/config/automations";
 import { getTradePreset } from "@/config/trade-presets";
 import type { TradePreset } from "@/config/trade-presets/types";
 import { renderTemplate, term } from "@/lib/tenant/terminology";
+import { WORKFLOW_TEMPLATES } from "@/lib/workflows/templates";
+import type { WorkflowGraph } from "@/lib/workflows/schema";
 
 export interface ProvisioningOptions {
   ownerDisplayName?: string | null;
@@ -44,7 +46,9 @@ export interface ProvisioningCatalog {
     enabled: boolean;
     minutes_saved_per_run: number;
     position: number;
+    workflow?: { name: string; description: string; trigger_type: string; trigger_config: Record<string, unknown>; graph: WorkflowGraph };
   }[];
+  weather: { rules: Record<string, unknown> };
 }
 
 function stageKey(label: string): string {
@@ -124,23 +128,30 @@ export function buildProvisioningCatalog(presetKey: string, opts: ProvisioningOp
     position: i,
   }));
 
-  const automations = AUTOMATIONS.map((a, i) => ({
-    key: a.key,
-    name: renderTemplate(a.name, terms, vars),
-    description: renderTemplate(a.description, terms, vars),
-    category: a.category,
-    agent_key: a.agent_key,
-    icon: a.icon,
-    color: a.color,
-    enabled:
-      a.default_on === "preset_weather"
-        ? preset.weather_sensitive && enabledAutomations.has(a.key)
-        : opts.enabledAutomations
-          ? enabledAutomations.has(a.key)
-          : a.default_on && enabledAutomations.has(a.key),
-    minutes_saved_per_run: a.minutes_saved_per_run,
-    position: i,
-  }));
+  const automations = AUTOMATIONS.map((a, i) => {
+    const tpl = WORKFLOW_TEMPLATES[a.key];
+    const name = renderTemplate(a.name, terms, vars);
+    return {
+      key: a.key,
+      name,
+      description: renderTemplate(a.description, terms, vars),
+      category: a.category,
+      agent_key: a.agent_key,
+      icon: a.icon,
+      color: a.color,
+      enabled:
+        a.default_on === "preset_weather"
+          ? preset.weather_sensitive && enabledAutomations.has(a.key)
+          : opts.enabledAutomations
+            ? enabledAutomations.has(a.key)
+            : a.default_on && enabledAutomations.has(a.key),
+      minutes_saved_per_run: a.minutes_saved_per_run,
+      position: i,
+      ...(tpl
+        ? { workflow: { name, description: tpl.description, trigger_type: tpl.trigger_type, trigger_config: tpl.trigger_config ?? {}, graph: tpl.graph } }
+        : {}),
+    };
+  });
 
   return {
     divisions: preset.divisions,
@@ -150,5 +161,6 @@ export function buildProvisioningCatalog(presetKey: string, opts: ProvisioningOp
     agents,
     rules,
     automations,
+    weather: { rules: (preset.weather_rules ?? {}) as Record<string, unknown> },
   };
 }

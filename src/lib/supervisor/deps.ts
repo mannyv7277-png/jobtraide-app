@@ -41,6 +41,7 @@ const ACTION_VERB: Record<GuardedAction["type"], string> = {
   handoff_to_agent: "thread.routed",
   stop_sequence: "sequence.stopped",
   request_approval: "approval.executed",
+  continue_workflow: "workflow.approved",
 };
 
 /** Store the guard inputs on a held message so a later run can send exactly this. */

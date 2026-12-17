@@ -47,6 +47,7 @@ export const TENANT_TABLES = [
   "ai_usage",
   "workspace_invites",
   "workspace_members",
+  "reviews",
 ] as const;
 
 async function fixture(db: Client, slug: string) {
@@ -93,6 +94,7 @@ async function fixture(db: Client, slug: string) {
   await db.query(`insert into integration_connections (workspace_id, provider) values ($1, 'twilio')`, [ws]);
   await db.query(`insert into weather_snapshots (workspace_id, forecast_date) values ($1, current_date)`, [ws]);
   await db.query(`insert into ai_usage (workspace_id, model) values ($1, 'm')`, [ws]);
+  await db.query(`insert into reviews (workspace_id, contact_id, rating, body) values ($1, $2, 5, 'Great')`, [ws, contact]);
   await db.query(`insert into workspace_invites (workspace_id, email, token, expires_at) values ($1, 'x@y.z', $2, now() + interval '1 day')`, [
     ws,
     `tok-${slug}`,

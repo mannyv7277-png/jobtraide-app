@@ -69,7 +69,10 @@ export async function availableSlots(ws: FullWorkspace, from: Date, to: Date, du
     .neq("status", "cancelled")
     .lt("starts_at", end.toISOString())
     .gt("ends_at", start.toISOString());
-  const busy = (booked ?? []).map((b) => [new Date(b.starts_at).getTime(), new Date(b.ends_at).getTime()] as const);
+  const busy: (readonly [number, number])[] = (booked ?? []).map((b) => [new Date(b.starts_at).getTime(), new Date(b.ends_at).getTime()] as const);
+  // A connected Google Calendar adds its busy times (live mode only).
+  const { googleBusy } = await import("@/lib/integrations/google-calendar");
+  busy.push(...(await googleBusy(ws, start, end).catch(() => [])));
   const slots: { starts_at: string; ends_at: string; label: string }[] = [];
   const startTimes = ["09:00", "11:00", "14:00", "16:00"];
   for (let day = 0; day < 14 && slots.length < 6; day++) {

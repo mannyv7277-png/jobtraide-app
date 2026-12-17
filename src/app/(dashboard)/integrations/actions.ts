@@ -99,3 +99,90 @@ export async function rotateLeadKey(): Promise<IntegrationState> {
   revalidatePath("/integrations");
   return { ok: true };
 }
+
+/** Unlink Google Calendar: drops the stored (encrypted) refresh token. */
+export async function disconnectGoogleCalendar(): Promise<IntegrationState> {
+  const { workspace } = await requireManager();
+  const supabase = await createClient();
+  const { data: ws } = await supabase.from("workspaces").select("integrations").eq("id", workspace.id).single();
+  const integrations = { ...((ws?.integrations ?? {}) as Record<string, unknown>) };
+  delete integrations.google_calendar;
+  const { error } = await supabase
+    .from("workspaces")
+    .update({ integrations: integrations as never })
+    .eq("id", workspace.id);
+  if (error) return { error: "Couldn't disconnect." };
+  revalidatePath("/integrations");
+  return { ok: true };
+}
+
+const coord = (min: number, max: number) =>
+  z
+    .string()
+    .trim()
+    .optional()
+    .transform((v, ctx) => {
+      if (!v) return null;
+      const n = Number(v);
+      if (!Number.isFinite(n) || n < min || n > max) ctx.addIssue({ code: "custom", message: `Must be between ${min} and ${max}` });
+      return n;
+    });
+
+const WeatherSchema = z.object({ lat: coord(-90, 90), lon: coord(-180, 180), location_label: z.string().trim().max(80).optional() });
+
+/** Weather check location (spec 15.5). Rules come from the trade preset and live in workspaces.weather. */
+export async function updateWeatherLocation(_: IntegrationState, form: FormData): Promise<IntegrationState> {
+  const { workspace } = await requireManager();
+  const parsed = WeatherSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const supabase = await createClient();
+  const { data: ws } = await supabase.from("workspaces").select("weather").eq("id", workspace.id).single();
+  const weather = { ...((ws?.weather ?? {}) as Record<string, unknown>), ...parsed.data, location_label: parsed.data.location_label || null };
+  const { error } = await supabase
+    .from("workspaces")
+    .update({ weather: weather as never })
+    .eq("id", workspace.id);
+  if (error) return { error: "Couldn't save." };
+  revalidatePath("/integrations");
+  return { ok: true };
+}
+
+const MetaSchema = z.object({
+  page_id: z
+    .string()
+    .trim()
+    .regex(/^\d{0,30}$/, "Page ID is a number"),
+});
+
+/** Links a Facebook page so its lead-ad webhooks land in this workspace. */
+export async function updateMetaPage(_: IntegrationState, form: FormData): Promise<IntegrationState> {
+  const { workspace } = await requireManager();
+  const parsed = MetaSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const supabase = await createClient();
+  const { data: ws } = await supabase.from("workspaces").select("integrations").eq("id", workspace.id).single();
+  const integrations = (ws?.integrations ?? {}) as Record<string, unknown>;
+  const meta = { ...((integrations.meta as object) ?? {}), page_id: parsed.data.page_id || null };
+  const { error } = await supabase
+    .from("workspaces")
+    .update({ integrations: { ...integrations, meta } as never })
+    .eq("id", workspace.id);
+  if (error) return { error: "Couldn't save." };
+  revalidatePath("/integrations");
+  return { ok: true };
+}
+
+/** Issue a new Google lead form key (paste it into the form's webhook "Key" field). */
+export async function rotateGoogleLeadsKey(): Promise<IntegrationState> {
+  const { workspace } = await requireManager();
+  const supabase = await createClient();
+  const { data: ws } = await supabase.from("workspaces").select("settings").eq("id", workspace.id).single();
+  const settings = (ws?.settings ?? {}) as Record<string, unknown>;
+  const { error } = await supabase
+    .from("workspaces")
+    .update({ settings: { ...settings, google_leads_key: `gl_${randomUUID().replaceAll("-", "")}` } as never })
+    .eq("id", workspace.id);
+  if (error) return { error: "Couldn't rotate the key." };
+  revalidatePath("/integrations");
+  return { ok: true };
+}

@@ -38,7 +38,14 @@ Not yet: real Twilio / Resend / Anthropic traffic (needs keys, see .env.example)
 
 ## Phase 3 — Automations, workflow builder, scheduled jobs, integrations
 
-- [ ] Not started
+- [x] Automations grid (Screen 3): ROI stats from `workflow_runs`, category tabs with counts, toggles that gate runs, Open, Build with AI
+- [x] Workflow builder (Screen 6): all node types, palette, inspector, validation, save/publish/pause, Test workflow dry run with step outputs and draft messages
+- [x] Workflow executor on Inngest (resumable runs, waits, approvals) and the 18 automation templates, provisioned per workspace
+- [x] Nurture/sequence cadences, appointment reminders, 6 AM weather check, sub insurance watch, daily client updates, invoice reminders, review requests
+- [x] Google Calendar OAuth (busy times + event sync), OpenWeatherMap (mock forecast without a key), inbound supplier email parsing, Meta and Google lead webhooks
+- [x] Live notifications bell
+- [x] Acceptance tests: `tests/integration/phase3-acceptance.test.ts` (seed workflow dry + live run, toggle gating, 6 AM weather, supplier 5% flag, Build with AI)
+- Waiting on owner approval for Phase 4
 
 ## Phase 4 — Money, reports, polish, launch readiness
 

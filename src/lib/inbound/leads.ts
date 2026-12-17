@@ -24,8 +24,12 @@ export const WebsiteLeadSchema = z
 
 export type WebsiteLead = z.infer<typeof WebsiteLeadSchema>;
 
-/** Website form → contact, enquiry and thread, then the Lead Responder takes it (spec 15.6). */
-export async function handleWebsiteLead(workspaceId: string, lead: WebsiteLead) {
+export type LeadSource = "website" | "meta" | "google";
+const SOURCE_LABEL: Record<LeadSource, string> = { website: "Website", meta: "Meta lead ad", google: "Google lead form" };
+
+/** Website form, Meta lead ad or Google lead form → contact, enquiry and thread (spec 15.6). */
+export async function handleWebsiteLead(workspaceId: string, lead: WebsiteLead, source: LeadSource = "website") {
+  const label = SOURCE_LABEL[source];
   const phone = normalizePhone(lead.phone);
   const channel = phone ? "sms" : "email";
   const contact = await findOrCreateContact({
@@ -33,29 +37,29 @@ export async function handleWebsiteLead(workspaceId: string, lead: WebsiteLead) 
     phone,
     email: lead.email,
     fullName: lead.name,
-    source: "website",
+    source,
     channel,
     zip: lead.zip,
     smsConsent: lead.sms_consent,
   });
-  const summary = lead.service ? `Website: ${lead.service}` : "Website enquiry";
+  const summary = lead.service ? `${label}: ${lead.service}` : `${label} enquiry`;
   const enquiry = await ensureOpenEnquiry(workspaceId, contact.id, summary);
-  const body = [lead.service && `Service: ${lead.service}`, lead.zip && `ZIP: ${lead.zip}`, lead.message].filter(Boolean).join("\n") || "Website enquiry";
+  const body = [lead.service && `Service: ${lead.service}`, lead.zip && `ZIP: ${lead.zip}`, lead.message].filter(Boolean).join("\n") || `${label} enquiry`;
   const inbound = await recordInbound({ workspaceId, contactId: contact.id, channel: "web", threadChannel: channel, body, enquiryId: enquiry.id });
   await logActivity({
     workspaceId,
     actorType: "contact",
     action: "lead.received",
-    summary: `New website lead · ${contact.fullName ?? phone ?? lead.email}`,
+    summary: `New ${label.toLowerCase()} lead · ${contact.fullName ?? phone ?? lead.email}`,
     entityType: "enquiry",
     entityId: enquiry.id,
   });
   await logDecision({
     workspaceId,
     kind: "routed",
-    title: "Gave the Lead Responder a new website lead",
+    title: `Gave the Lead Responder a new ${label.toLowerCase()} lead`,
     detail: `${contact.fullName ?? phone ?? lead.email}${lead.service ? ` · ${lead.service}` : ""}`,
   });
   // The caller emits lead/received (after the HTTP response, for webhooks).
-  return { workspaceId, contactId: contact.id, enquiryId: enquiry.id, threadId: inbound.threadId, source: "website" };
+  return { workspaceId, contactId: contact.id, enquiryId: enquiry.id, threadId: inbound.threadId, source };
 }

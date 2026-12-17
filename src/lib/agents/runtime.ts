@@ -198,6 +198,8 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
 
   // Each turn is a run: the circuit breaker reads failed / total runs per agent.
   let runId = input.runId ?? null;
+  // A workflow run passes its own id: the workflow owns that run's status.
+  const ownsRun = !input.runId;
   if (!runId && !input.dryRun) {
     const { data: run } = await db()
       .from("workflow_runs")
@@ -267,7 +269,7 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
     }
 
     if (!input.dryRun) {
-      if (runId)
+      if (runId && ownsRun)
         await db()
           .from("workflow_runs")
           .update({ status: "succeeded", finished_at: new Date().toISOString(), needed_human: outcomes.some((o) => o.result.outcome === "needs_approval") })
@@ -301,7 +303,7 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
     };
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
-    if (runId) await db().from("workflow_runs").update({ status: "failed", error, finished_at: new Date().toISOString() }).eq("id", runId);
+    if (runId && ownsRun) await db().from("workflow_runs").update({ status: "failed", error, finished_at: new Date().toISOString() }).eq("id", runId);
     await db()
       .from("agents")
       .update({ status: "error", current_task: `Error: ${error}`.slice(0, 200) })

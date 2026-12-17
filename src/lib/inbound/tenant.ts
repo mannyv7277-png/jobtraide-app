@@ -19,3 +19,25 @@ export async function workspaceIdByLeadKey(key: string | null | undefined): Prom
   const { data } = await db().from("workspaces").select("id").eq("settings->>website_lead_key", key).is("suspended_at", null).maybeSingle();
   return data?.id ?? null;
 }
+
+/** Google lead form webhooks carry the workspace's google_key in the body. */
+export async function workspaceIdByGoogleKey(key: string | null | undefined): Promise<string | null> {
+  if (!key || key.length < 10) return null;
+  const { data } = await db().from("workspaces").select("id").eq("settings->>google_leads_key", key).is("suspended_at", null).maybeSingle();
+  return data?.id ?? null;
+}
+
+/** Meta leadgen webhooks name the Facebook page; each workspace links one page id. */
+export async function workspaceIdByMetaPage(pageId: string | null | undefined): Promise<string | null> {
+  if (!pageId) return null;
+  const { data } = await db().from("workspaces").select("id").eq("integrations->meta->>page_id", pageId).is("suspended_at", null).limit(1).maybeSingle();
+  return data?.id ?? null;
+}
+
+/** Inbound email: suppliers+{slug}@… (Postmark puts the +tag in MailboxHash). */
+export async function workspaceIdByInboundHash(hash: string | null | undefined): Promise<string | null> {
+  const slug = hash?.trim().toLowerCase();
+  if (!slug) return null;
+  const { data } = await db().from("workspaces").select("id").eq("slug", slug).is("suspended_at", null).maybeSingle();
+  return data?.id ?? null;
+}
