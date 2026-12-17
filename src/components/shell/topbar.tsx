@@ -1,7 +1,10 @@
 "use client";
 import Link from "next/link";
 import { Bell, LogOut, Search, Settings, Sparkles, UserRound } from "lucide-react";
-import { useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useTransition } from "react";
+import { toast } from "sonner";
+import { createClient } from "@/lib/supabase/client";
 import { signOut } from "@/app/(auth)/actions";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown";
 import { relativeTime } from "@/lib/tenant/format";
@@ -28,7 +31,24 @@ export function Topbar({
   mobileMenuButton,
 }: AppShellProps & { mobileMenuButton: React.ReactNode }) {
   const search = useCommandSearch();
+  const router = useRouter();
   const [, startTransition] = useTransition();
+
+  // Live bell: new notifications (flagged supplier prices, weather moves, reminders) refresh the list.
+  useEffect(() => {
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`notifications-${activeWorkspaceId}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `workspace_id=eq.${activeWorkspaceId}` }, (payload) => {
+        const title = (payload.new as { title?: string }).title;
+        if (title) toast(title);
+        router.refresh();
+      })
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [activeWorkspaceId, router]);
   const unread = notifications.filter((n) => !n.read_at).length;
   const pending = counts.approvals_pending ?? 0;
   const initials = user.name

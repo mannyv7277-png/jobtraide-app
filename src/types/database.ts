@@ -1331,6 +1331,7 @@ export type Database = {
           paid_cents: number;
           payment_link_url: string | null;
           quote_id: string | null;
+          receipt_sent_at: string | null;
           reminder_count: number;
           stage_label: string | null;
           status: Database["public"]["Enums"]["invoice_status"];
@@ -1354,6 +1355,7 @@ export type Database = {
           paid_cents?: number;
           payment_link_url?: string | null;
           quote_id?: string | null;
+          receipt_sent_at?: string | null;
           reminder_count?: number;
           stage_label?: string | null;
           status?: Database["public"]["Enums"]["invoice_status"];
@@ -1376,6 +1378,7 @@ export type Database = {
           paid_cents?: number;
           payment_link_url?: string | null;
           quote_id?: string | null;
+          receipt_sent_at?: string | null;
           reminder_count?: number;
           stage_label?: string | null;
           status?: Database["public"]["Enums"]["invoice_status"];
@@ -1609,6 +1612,7 @@ export type Database = {
           end_date: string | null;
           enquiry_id: string | null;
           id: string;
+          last_client_update_at: string | null;
           lead_field_member_id: string | null;
           progress_pct: number;
           site_address: string | null;
@@ -1632,6 +1636,7 @@ export type Database = {
           end_date?: string | null;
           enquiry_id?: string | null;
           id?: string;
+          last_client_update_at?: string | null;
           lead_field_member_id?: string | null;
           progress_pct?: number;
           site_address?: string | null;
@@ -1654,6 +1659,7 @@ export type Database = {
           end_date?: string | null;
           enquiry_id?: string | null;
           id?: string;
+          last_client_update_at?: string | null;
           lead_field_member_id?: string | null;
           progress_pct?: number;
           site_address?: string | null;
@@ -2224,6 +2230,95 @@ export type Database = {
           },
           {
             foreignKeyName: "quotes_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      reviews: {
+        Row: {
+          author_name: string | null;
+          body: string | null;
+          contact_id: string | null;
+          created_at: string;
+          external_id: string | null;
+          id: string;
+          job_id: string | null;
+          rating: number | null;
+          replied_at: string | null;
+          reply_draft: string | null;
+          source: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          author_name?: string | null;
+          body?: string | null;
+          contact_id?: string | null;
+          created_at?: string;
+          external_id?: string | null;
+          id?: string;
+          job_id?: string | null;
+          rating?: number | null;
+          replied_at?: string | null;
+          reply_draft?: string | null;
+          source?: string;
+          workspace_id: string;
+        };
+        Update: {
+          author_name?: string | null;
+          body?: string | null;
+          contact_id?: string | null;
+          created_at?: string;
+          external_id?: string | null;
+          id?: string;
+          job_id?: string | null;
+          rating?: number | null;
+          replied_at?: string | null;
+          reply_draft?: string | null;
+          source?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reviews_contact_id_fkey";
+            columns: ["contact_id"];
+            isOneToOne: false;
+            referencedRelation: "contacts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reviews_job_id_fkey";
+            columns: ["job_id"];
+            isOneToOne: false;
+            referencedRelation: "jobs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reviews_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "v_overview_kpis";
+            referencedColumns: ["workspace_id"];
+          },
+          {
+            foreignKeyName: "reviews_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "v_seat_usage";
+            referencedColumns: ["workspace_id"];
+          },
+          {
+            foreignKeyName: "reviews_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "v_supervisor_metrics";
+            referencedColumns: ["workspace_id"];
+          },
+          {
+            foreignKeyName: "reviews_workspace_id_fkey";
             columns: ["workspace_id"];
             isOneToOne: false;
             referencedRelation: "workspaces";
@@ -3182,16 +3277,20 @@ export type Database = {
           agent_id: string | null;
           automation_id: string | null;
           context: NonNullable<Json>;
+          cursor: string[];
+          dedupe_key: string | null;
           error: string | null;
           finished_at: string | null;
           id: string;
           is_dry_run: boolean;
           needed_human: boolean;
           pipeline_value_cents: number | null;
+          resume_at: string | null;
           started_at: string;
           status: Database["public"]["Enums"]["run_status"];
           trigger_event: string | null;
           trigger_payload: NonNullable<Json>;
+          waiting_approval_id: string | null;
           workflow_id: string | null;
           workspace_id: string;
         };
@@ -3200,16 +3299,20 @@ export type Database = {
           agent_id?: string | null;
           automation_id?: string | null;
           context?: NonNullable<Json>;
+          cursor?: string[];
+          dedupe_key?: string | null;
           error?: string | null;
           finished_at?: string | null;
           id?: string;
           is_dry_run?: boolean;
           needed_human?: boolean;
           pipeline_value_cents?: number | null;
+          resume_at?: string | null;
           started_at?: string;
           status?: Database["public"]["Enums"]["run_status"];
           trigger_event?: string | null;
           trigger_payload?: NonNullable<Json>;
+          waiting_approval_id?: string | null;
           workflow_id?: string | null;
           workspace_id: string;
         };
@@ -3217,16 +3320,20 @@ export type Database = {
           agent_id?: string | null;
           automation_id?: string | null;
           context?: NonNullable<Json>;
+          cursor?: string[];
+          dedupe_key?: string | null;
           error?: string | null;
           finished_at?: string | null;
           id?: string;
           is_dry_run?: boolean;
           needed_human?: boolean;
           pipeline_value_cents?: number | null;
+          resume_at?: string | null;
           started_at?: string;
           status?: Database["public"]["Enums"]["run_status"];
           trigger_event?: string | null;
           trigger_payload?: NonNullable<Json>;
+          waiting_approval_id?: string | null;
           workflow_id?: string | null;
           workspace_id?: string;
         };
@@ -3243,6 +3350,13 @@ export type Database = {
             columns: ["automation_id"];
             isOneToOne: false;
             referencedRelation: "automations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workflow_runs_waiting_approval_id_fkey";
+            columns: ["waiting_approval_id"];
+            isOneToOne: false;
+            referencedRelation: "approvals";
             referencedColumns: ["id"];
           },
           {

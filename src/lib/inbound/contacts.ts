@@ -12,6 +12,7 @@ export interface ContactInput {
   channel: Channel;
   zip?: string | null;
   smsConsent?: boolean;
+  type?: "lead" | "supplier";
 }
 
 /** Find a contact by phone, then email; create a lead if none. */
@@ -58,7 +59,7 @@ export async function findOrCreateContact(input: ContactInput): Promise<{ id: st
     .from("contacts")
     .insert({
       workspace_id: input.workspaceId,
-      type: "lead",
+      type: input.type ?? "lead",
       full_name: input.fullName?.trim() || null,
       phone,
       email,

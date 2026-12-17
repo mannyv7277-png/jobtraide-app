@@ -2,7 +2,16 @@
 import { Check, Copy, RefreshCw } from "lucide-react";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { rotateLeadKey, updateEmail, updateTwilio, type IntegrationState } from "@/app/(dashboard)/integrations/actions";
+import {
+  disconnectGoogleCalendar,
+  rotateGoogleLeadsKey,
+  rotateLeadKey,
+  updateEmail,
+  updateMetaPage,
+  updateTwilio,
+  updateWeatherLocation,
+  type IntegrationState,
+} from "@/app/(dashboard)/integrations/actions";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 
@@ -97,8 +106,9 @@ export function EmailForm({ values, disabled }: { values: { from_name: string; f
   );
 }
 
-export function RotateLeadKey({ disabled }: { disabled: boolean }) {
+export function RotateLeadKey({ disabled, kind = "website" }: { disabled: boolean; kind?: "website" | "google" }) {
   const [pending, start] = useTransition();
+  const rotate = kind === "google" ? rotateGoogleLeadsKey : rotateLeadKey;
   return (
     <Button
       type="button"
@@ -108,13 +118,79 @@ export function RotateLeadKey({ disabled }: { disabled: boolean }) {
       onClick={() =>
         start(async () => {
           if (!window.confirm("Issue a new key? Forms using the old key will stop sending leads.")) return;
-          const res = await rotateLeadKey();
+          const res = await rotate();
           if (res?.error) toast.error(res.error);
           else toast.success("New lead key issued");
         })
       }
     >
       <RefreshCw /> New key
+    </Button>
+  );
+}
+
+export function WeatherForm({ values, disabled }: { values: { lat: string; lon: string; location_label: string }; disabled: boolean }) {
+  const [state, action, pending] = useActionState(updateWeatherLocation, undefined);
+  useSavedToast(state);
+  return (
+    <form action={action}>
+      <fieldset disabled={disabled} className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Place name" htmlFor="location_label">
+            <Input id="location_label" name="location_label" defaultValue={values.location_label} placeholder="Main service area" />
+          </Field>
+          <Field label="Latitude" htmlFor="lat">
+            <Input id="lat" name="lat" inputMode="decimal" defaultValue={values.lat} />
+          </Field>
+          <Field label="Longitude" htmlFor="lon">
+            <Input id="lon" name="lon" inputMode="decimal" defaultValue={values.lon} />
+          </Field>
+        </div>
+        <Button type="submit" variant="brand" size="sm" disabled={pending}>
+          {pending ? "Saving…" : "Save location"}
+        </Button>
+      </fieldset>
+    </form>
+  );
+}
+
+export function MetaPageForm({ pageId, disabled }: { pageId: string; disabled: boolean }) {
+  const [state, action, pending] = useActionState(updateMetaPage, undefined);
+  useSavedToast(state);
+  return (
+    <form action={action} className="flex items-end gap-2">
+      <fieldset disabled={disabled} className="flex flex-1 items-end gap-2">
+        <div className="flex-1">
+          <Field label="Facebook page ID" htmlFor="page_id">
+            <Input id="page_id" name="page_id" defaultValue={pageId} inputMode="numeric" />
+          </Field>
+        </div>
+        <Button type="submit" variant="outline" size="sm" disabled={pending}>
+          {pending ? "Saving…" : "Save page"}
+        </Button>
+      </fieldset>
+    </form>
+  );
+}
+
+export function DisconnectGoogle({ disabled }: { disabled: boolean }) {
+  const [pending, start] = useTransition();
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      disabled={disabled || pending}
+      onClick={() =>
+        start(async () => {
+          if (!window.confirm("Disconnect Google Calendar? New bookings will stop syncing.")) return;
+          const res = await disconnectGoogleCalendar();
+          if (res?.error) toast.error(res.error);
+          else toast.success("Google Calendar disconnected");
+        })
+      }
+    >
+      Disconnect
     </Button>
   );
 }

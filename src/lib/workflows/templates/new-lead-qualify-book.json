@@ -137,7 +137,7 @@
         "y": 100
       },
       "data": {
-        "label": "Book survey",
+        "label": "Book {{terminology.site_visit}}",
         "subtitle": "Google Calendar",
         "config": {
           "action": "offer_slots",

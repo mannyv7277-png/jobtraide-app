@@ -1,18 +1,18 @@
 import { headers } from "next/headers";
-import { CopyField, EmailForm, RotateLeadKey, TwilioForm } from "@/components/integrations/integration-forms";
+import { CopyField, DisconnectGoogle, EmailForm, MetaPageForm, RotateLeadKey, TwilioForm, WeatherForm } from "@/components/integrations/integration-forms";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { integrationsMode } from "@/lib/channels";
+import { googleConfigured } from "@/lib/integrations/google-calendar";
 import { createClient } from "@/lib/supabase/server";
 import { canManage, requireWorkspace } from "@/lib/tenant/server";
 
-type Status = "connected" | "mock" | "not_set" | "later";
+type Status = "connected" | "mock" | "not_set";
 
 function StatusBadge({ status }: { status: Status }) {
   if (status === "connected") return <Badge variant="success">Connected</Badge>;
   if (status === "mock") return <Badge variant="ai">Mock mode</Badge>;
-  if (status === "later") return <Badge>Phase 3</Badge>;
   return <Badge variant="warning">Not set up</Badge>;
 }
 
@@ -25,12 +25,21 @@ async function baseUrl() {
 }
 
 /** Spec Screen list: provider cards with status, numbers, and webhook URLs to copy. */
-export default async function IntegrationsPage() {
+export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
+  const { google: googleResult } = await searchParams;
   const { workspace, role } = await requireWorkspace();
   const supabase = await createClient();
-  const { data } = await supabase.from("workspaces").select("integrations, settings").eq("id", workspace.id).single();
-  const integrations = (data?.integrations ?? {}) as { twilio?: Record<string, string | null> };
-  const settings = (data?.settings ?? {}) as { email?: Record<string, string | null>; website_lead_key?: string };
+  const { data } = await supabase.from("workspaces").select("integrations, settings, weather, slug").eq("id", workspace.id).single();
+  const integrations = (data?.integrations ?? {}) as {
+    twilio?: Record<string, string | null>;
+    google_calendar?: { refresh_token_encrypted?: string; connected_email?: string | null };
+    meta?: { page_id?: string | null };
+  };
+  const settings = (data?.settings ?? {}) as { email?: Record<string, string | null>; website_lead_key?: string; google_leads_key?: string };
+  const weather = (data?.weather ?? {}) as { lat?: number | null; lon?: number | null; location_label?: string | null; rules?: Record<string, number> };
+  const gcal = integrations.google_calendar ?? {};
+  const gcalConnected = !!gcal.refresh_token_encrypted;
+  const inboundDomain = process.env.INBOUND_EMAIL_DOMAIN ?? "in.example.com";
   const twilio = integrations.twilio ?? {};
   const email = settings.email ?? {};
   const mode = integrationsMode();
@@ -43,6 +52,26 @@ export default async function IntegrationsPage() {
   const twilioStatus: Status = !twilio.phone_number ? "not_set" : live && platformTwilio ? "connected" : "mock";
   const emailStatus: Status = !email.from_address ? "not_set" : live && platformEmail ? "connected" : "mock";
   const leadUrl = `${base}/api/webhooks/leads/website`;
+  const gcalStatus: Status = !gcalConnected ? "not_set" : live ? "connected" : "mock";
+  const weatherStatus: Status = weather.lat == null || weather.lon == null ? "not_set" : live && process.env.OPENWEATHER_API_KEY ? "connected" : "mock";
+  const RULE_LABEL: Record<string, string> = {
+    rain_probability_pct: "Rain chance ≥ {v}%",
+    wind_mph: "Wind ≥ {v} mph",
+    temp_min_f: "Below {v}°F",
+    temp_max_f: "Above {v}°F",
+    heat_index_f: "Heat index ≥ {v}°F",
+    humidity_pct: "Humidity ≥ {v}%",
+  };
+  const ruleText = Object.entries(weather.rules ?? {})
+    .filter(([k, v]) => RULE_LABEL[k] && v != null)
+    .map(([k, v]) => RULE_LABEL[k]!.replace("{v}", String(v)));
+  const googleNotice: Record<string, string> = {
+    connected: "Google Calendar connected.",
+    not_configured: "Google sign-in isn't set up on this server yet (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI).",
+    denied: "Google access was declined.",
+    invalid: "That Google sign-in link expired. Try again.",
+    error: "Google didn't finish connecting. Try again.",
+  };
 
   return (
     <div className="space-y-5">
@@ -114,14 +143,97 @@ export default async function IntegrationsPage() {
         <RotateLeadKey disabled={disabled} />
       </Card>
 
-      <Card>
+      {googleResult && googleNotice[googleResult] ? (
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm">{googleNotice[googleResult]}</div>
+      ) : null}
+
+      <Card className="space-y-4">
         <CardHeader className="mb-0">
           <div>
             <CardTitle>Google Calendar</CardTitle>
-            <CardDescription>Two-way sync for site visits and job days.</CardDescription>
+            <CardDescription>
+              Busy times on your calendar are kept free when agents offer slots, and bookings and moves are added to it.
+              {gcal.connected_email ? ` Connected as ${gcal.connected_email}.` : ""}
+            </CardDescription>
           </div>
-          <StatusBadge status="later" />
+          <StatusBadge status={gcalStatus} />
         </CardHeader>
+        <div className="flex flex-wrap items-center gap-2">
+          {gcalConnected ? (
+            <DisconnectGoogle disabled={disabled} />
+          ) : (
+            <a
+              href="/api/integrations/google/start"
+              aria-disabled={disabled}
+              className={`inline-flex h-8 items-center rounded-xl bg-brand-primary px-3 text-sm font-medium text-brand-primary-foreground hover:opacity-90 ${disabled ? "pointer-events-none opacity-50" : ""}`}
+            >
+              Connect Google Calendar
+            </a>
+          )}
+          {!googleConfigured() && <span className="text-xs text-ink-muted">Needs Google OAuth keys on the server.</span>}
+        </div>
+      </Card>
+
+      <Card className="space-y-4">
+        <CardHeader className="mb-0">
+          <div>
+            <CardTitle>Weather check</CardTitle>
+            <CardDescription>
+              Each morning at 6 the forecast is checked for tomorrow&apos;s weather-sensitive jobs, and a reschedule is proposed for your OK when it trips a
+              rule.
+            </CardDescription>
+          </div>
+          <StatusBadge status={weatherStatus} />
+        </CardHeader>
+        <WeatherForm
+          disabled={disabled}
+          values={{ lat: weather.lat?.toString() ?? "", lon: weather.lon?.toString() ?? "", location_label: weather.location_label ?? "" }}
+        />
+        {ruleText.length > 0 && (
+          <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+            <span className="text-xs text-ink-muted">Rules from your trade:</span>
+            {ruleText.map((r) => (
+              <Badge key={r}>{r}</Badge>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card className="space-y-4">
+        <CardHeader className="mb-0">
+          <div>
+            <CardTitle>Lead ads (Meta and Google)</CardTitle>
+            <CardDescription>Leads from Facebook, Instagram and Google lead forms become enquiries, just like website leads.</CardDescription>
+          </div>
+          <StatusBadge status={integrations.meta?.page_id || settings.google_leads_key ? (live ? "connected" : "mock") : "not_set"} />
+        </CardHeader>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-3">
+            <CopyField label="Meta webhook (leadgen)" value={`${base}/api/webhooks/leads/meta`} />
+            <MetaPageForm disabled={disabled} pageId={integrations.meta?.page_id ?? ""} />
+          </div>
+          <div className="space-y-3">
+            <CopyField label="Google lead form webhook URL" value={`${base}/api/webhooks/leads/google`} />
+            <CopyField label="Google key" value={settings.google_leads_key ?? "Issue a key first"} />
+            <RotateLeadKey disabled={disabled} kind="google" />
+          </div>
+        </div>
+      </Card>
+
+      <Card className="space-y-4">
+        <CardHeader className="mb-0">
+          <div>
+            <CardTitle>Supplier emails</CardTitle>
+            <CardDescription>
+              Ask suppliers to send quotes to this address. Prices are read automatically and anything more than 5% over budget or their last price is flagged.
+            </CardDescription>
+          </div>
+          <StatusBadge status={live && process.env.POSTMARK_INBOUND_WEBHOOK_SECRET ? "connected" : "mock"} />
+        </CardHeader>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <CopyField label="Inbound address" value={`suppliers+${data?.slug ?? ""}@${inboundDomain}`} />
+          <CopyField label="Inbound webhook (Postmark)" value={`${base}/api/webhooks/email/inbound`} />
+        </div>
       </Card>
     </div>
   );

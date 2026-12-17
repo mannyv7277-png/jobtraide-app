@@ -23,6 +23,11 @@ Everything runs in **mock mode** by default (`INTEGRATIONS_MODE=mock`): messages
 - **Background jobs (Inngest):** with no `INNGEST_EVENT_KEY` / `INNGEST_DEV`, jobs run inline and a cron-style sweep is skipped. To run the real queue locally: `npx inngest-cli@latest dev -u http://localhost:3000/api/inngest` and set `INNGEST_DEV=1`.
 - **Twilio:** set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WEBHOOK_BASE_URL` and `INTEGRATIONS_MODE=live`, enter the business number on `/integrations`, and paste the webhook URLs shown there into the Twilio console.
 - **Website leads:** POST JSON or form data to `/api/webhooks/leads/website` with the workspace's lead key (shown on `/integrations`).
+- **Automations and workflows:** each of the 18 automations is a workflow (`/automations`, `/workflows`). Test workflow runs a dry run; Build with AI makes a draft. In mock mode, `POST /api/dev/tick` (optionally `{"only":"weather"}`) runs the scheduled automations now and resumes due runs.
+- **Google Calendar:** set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` (`…/api/integrations/google/callback`) and `APP_ENCRYPTION_KEY`, then Connect on `/integrations`.
+- **Weather:** set `OPENWEATHER_API_KEY` (One Call 3.0) and the location on `/integrations`. Without a key, `workspaces.weather.mock_forecast` is used.
+- **Lead ads:** Meta posts to `/api/webhooks/leads/meta` (`META_APP_SECRET`, `META_VERIFY_TOKEN`, `META_PAGE_ACCESS_TOKEN`; link the page ID on `/integrations`). Google lead forms post to `/api/webhooks/leads/google` with the workspace's Google key.
+- **Supplier emails:** point Postmark inbound at `/api/webhooks/email/inbound` (basic auth password `POSTMARK_INBOUND_WEBHOOK_SECRET`) and set `INBOUND_EMAIL_DOMAIN`; suppliers write to `suppliers+{workspace-slug}@` that domain.
 - Every agent send or money action goes through the Supervisor guardrail (`src/lib/supervisor`).
 
 ## Checks

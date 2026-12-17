@@ -6,6 +6,9 @@ import type { ExecResult } from "./guard";
 import { channelConfig, contactName, db, ensureThread, loadAgentByKey, loadWorkspace, logDecision, notify, preview, type FullWorkspace } from "./store";
 import type { Channel, GuardContext, GuardedAction, SendMessageAction } from "./types";
 
+/** Workflow / calendar side effects, loaded lazily to keep the guardrail free of import cycles. */
+const hooks = () => import("@/lib/workflows/hooks");
+
 /**
  * Deliver a message through the channel adapter and record it. Used by guarded sends (step 7) and
  * by people sending from the inbox. Never call this for an agent without going through the guard.
@@ -142,6 +145,7 @@ export async function executeAction(action: GuardedAction, ctx: GuardContext): P
           .single();
         if (error) throw new Error(error.message);
         if (action.enquiryId) await setStage(ws, action.enquiryId, "site_visit_booked").catch(() => undefined);
+        await hooks().then((h) => h.appointmentChanged(ws, data.id));
         return { ok: true, result: { appointmentId: data.id } };
       }
 
@@ -161,6 +165,7 @@ export async function executeAction(action: GuardedAction, ctx: GuardContext): P
           .eq("workspace_id", wsId)
           .eq("id", action.appointmentId);
         if (error) throw new Error(error.message);
+        await hooks().then((h) => h.appointmentChanged(ws, action.appointmentId));
         return { ok: true, result: { appointmentId: action.appointmentId } };
       }
 
@@ -202,6 +207,7 @@ export async function executeAction(action: GuardedAction, ctx: GuardContext): P
           .eq("workspace_id", wsId)
           .eq("id", action.quoteId);
         if (error) throw new Error(error.message);
+        await hooks().then((h) => h.quoteSent(wsId, action.quoteId));
         return { ok: true, result: { quoteId: action.quoteId } };
       }
 
@@ -282,6 +288,7 @@ export async function executeAction(action: GuardedAction, ctx: GuardContext): P
           .eq("workspace_id", wsId)
           .eq("id", action.enquiryId);
         if (action.qualified) await setStage(ws, action.enquiryId, "qualified").catch(() => undefined);
+        await hooks().then((h) => h.leadQualified(wsId, action.enquiryId));
         return { ok: true, result: { qualified: action.qualified } };
       }
 
@@ -328,11 +335,13 @@ export async function executeAction(action: GuardedAction, ctx: GuardContext): P
         await db().from("enquiries").update({ assigned_agent_id: target.id }).eq("workspace_id", wsId).eq("contact_id", action.contactId);
         const name = await contactName(wsId, action.contactId);
         await logDecision({ workspaceId: wsId, agentId: target.id, kind: "routed", title: `Gave ${target.name} ${name}`, detail: action.reason });
+        if (action.agentKey === "nurture") await hooks().then((h) => h.nurtureStarted(wsId, action.contactId, action.threadId));
         return { ok: true, result: { agentId: target.id } };
       }
 
       case "stop_sequence": {
         const name = await contactName(wsId, action.contactId);
+        await hooks().then((h) => h.stopSequence(wsId, action.contactId, action.sequenceKey));
         await logDecision({
           workspaceId: wsId,
           agentId: ctx.agentId,
@@ -346,6 +355,10 @@ export async function executeAction(action: GuardedAction, ctx: GuardContext): P
       case "request_approval":
         // Only reached after the owner approved: run the action they approved.
         return await executeAction(action.action, ctx);
+
+      case "continue_workflow":
+        // The workflow resumes on its own once the approval is decided.
+        return { ok: true, result: { runId: action.runId } };
     }
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };

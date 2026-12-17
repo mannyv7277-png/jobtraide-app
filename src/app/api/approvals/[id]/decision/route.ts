@@ -24,10 +24,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   });
   if (!decided.ok) return fail(decided.error, decided.status ? 409 : 404);
 
-  let execution: unknown = null;
-  if (decided.status === "approved") {
-    // With Inngest this queues approval.execute; without it, it runs now and we return the outcome.
-    execution = await emit("approval/decided", { workspaceId: auth.workspaceId, approvalId: id, decision: "approve" });
-  }
+  // With Inngest this queues approval.execute; without it, it runs now and we return the outcome.
+  // Declines are emitted too, so a workflow waiting on this approval moves on right away.
+  const execution: unknown = await emit("approval/decided", {
+    workspaceId: auth.workspaceId,
+    approvalId: id,
+    decision: decided.status === "approved" ? "approve" : "decline",
+  });
   return ok({ status: decided.status, execution, queued: decided.status === "approved" && inngestEnabled() });
 }

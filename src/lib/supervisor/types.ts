@@ -62,6 +62,8 @@ export type GuardedAction =
   | { type: "handoff_to_human"; reason: string; urgency: "low" | "normal" | "high"; threadId?: string; contactId?: string }
   | { type: "handoff_to_agent"; agentKey: string; contactId: string; reason: string; threadId?: string }
   | { type: "stop_sequence"; contactId: string; sequenceKey: string; reason: string }
+  /** Internal: an Approval node in a workflow. Approving lets the run continue; nothing else runs. */
+  | { type: "continue_workflow"; runId: string }
   | {
       type: "request_approval";
       kind: ApprovalKind;
