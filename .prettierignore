@@ -1,0 +1,4 @@
+src/types/database.ts
+pnpm-lock.yaml
+CLAUDE_BUILD_SPEC.md
+supabase/.temp
