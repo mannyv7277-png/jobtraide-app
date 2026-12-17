@@ -31,6 +31,14 @@ import {
   Workflow,
   Zap,
   Circle,
+  Check,
+  Hand,
+  Octagon,
+  Pause,
+  Play,
+  Shield,
+  TriangleAlert,
+  X,
   type LucideIcon,
 } from "lucide-react";
 
@@ -66,6 +74,14 @@ const ICONS: Record<string, LucideIcon> = {
   wallet: Wallet,
   workflow: Workflow,
   zap: Zap,
+  "alert-triangle": TriangleAlert,
+  check: Check,
+  hand: Hand,
+  octagon: Octagon,
+  pause: Pause,
+  play: Play,
+  shield: Shield,
+  x: X,
 };
 
 /** Render a lucide icon stored by kebab-case name in the DB/config. */

@@ -37,3 +37,33 @@ jobs:
       - name: Unit + RLS isolation tests
         run: pnpm test
       - run: pnpm check:rls
+
+  # Phase 2 acceptance criteria end to end against a real Supabase stack (mock integrations).
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start Supabase
+        run: pnpm exec supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor
+      - name: Export Supabase env
+        run: |
+          pnpm exec supabase status -o env | while IFS='=' read -r k v; do
+            v="${v%\"}"; v="${v#\"}"
+            case "$k" in
+              API_URL) echo "NEXT_PUBLIC_SUPABASE_URL=$v" >> "$GITHUB_ENV" ;;
+              SERVICE_ROLE_KEY) echo "SUPABASE_SERVICE_ROLE_KEY=$v" >> "$GITHUB_ENV" ;;
+              ANON_KEY) echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$v" >> "$GITHUB_ENV" ;;
+              DB_URL) echo "DATABASE_URL=$v" >> "$GITHUB_ENV" ;;
+            esac
+          done
+      - run: pnpm seed
+      - name: Unit, RLS and integration tests
+        run: pnpm test

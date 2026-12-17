@@ -181,6 +181,7 @@ export type Database = {
       };
       agents: {
         Row: {
+          breaker_warned_at: string | null;
           channels: NonNullable<Json>;
           color: string | null;
           created_at: string;
@@ -207,6 +208,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          breaker_warned_at?: string | null;
           channels?: NonNullable<Json>;
           color?: string | null;
           created_at?: string;
@@ -232,6 +234,7 @@ export type Database = {
           workspace_id: string;
         };
         Update: {
+          breaker_warned_at?: string | null;
           channels?: NonNullable<Json>;
           color?: string | null;
           created_at?: string;
@@ -497,6 +500,13 @@ export type Database = {
           workspace_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "appointments_agent_fk";
+            columns: ["booked_by_agent_id"];
+            isOneToOne: false;
+            referencedRelation: "agents";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "appointments_assigned_field_member_id_fkey";
             columns: ["assigned_field_member_id"];
@@ -1725,6 +1735,7 @@ export type Database = {
           provider_message_id: string | null;
           provider_meta: NonNullable<Json>;
           read_at: string | null;
+          scheduled_for: string | null;
           sent_at: string | null;
           sent_by_agent_id: string | null;
           sent_by_user_id: string | null;
@@ -1749,6 +1760,7 @@ export type Database = {
           provider_message_id?: string | null;
           provider_meta?: NonNullable<Json>;
           read_at?: string | null;
+          scheduled_for?: string | null;
           sent_at?: string | null;
           sent_by_agent_id?: string | null;
           sent_by_user_id?: string | null;
@@ -1772,6 +1784,7 @@ export type Database = {
           provider_message_id?: string | null;
           provider_meta?: NonNullable<Json>;
           read_at?: string | null;
+          scheduled_for?: string | null;
           sent_at?: string | null;
           sent_by_agent_id?: string | null;
           sent_by_user_id?: string | null;
@@ -2467,6 +2480,7 @@ export type Database = {
           id: string;
           items: NonNullable<Json>;
           job_id: string | null;
+          ordered_at: string | null;
           parsed_by_agent_id: string | null;
           received_at: string;
           source_message_id: string | null;
@@ -2482,6 +2496,7 @@ export type Database = {
           id?: string;
           items?: NonNullable<Json>;
           job_id?: string | null;
+          ordered_at?: string | null;
           parsed_by_agent_id?: string | null;
           received_at?: string;
           source_message_id?: string | null;
@@ -2496,6 +2511,7 @@ export type Database = {
           id?: string;
           items?: NonNullable<Json>;
           job_id?: string | null;
+          ordered_at?: string | null;
           parsed_by_agent_id?: string | null;
           received_at?: string;
           source_message_id?: string | null;
@@ -2505,6 +2521,13 @@ export type Database = {
           workspace_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "supplier_quotes_agent_fk";
+            columns: ["parsed_by_agent_id"];
+            isOneToOne: false;
+            referencedRelation: "agents";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "supplier_quotes_job_id_fkey";
             columns: ["job_id"];
@@ -2664,6 +2687,13 @@ export type Database = {
         };
         Relationships: [
           {
+            foreignKeyName: "tasks_agent_fk";
+            columns: ["created_by_agent_id"];
+            isOneToOne: false;
+            referencedRelation: "agents";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "tasks_assigned_user_id_fkey";
             columns: ["assigned_user_id"];
             isOneToOne: false;
@@ -2733,6 +2763,7 @@ export type Database = {
           job_id: string | null;
           last_message_at: string | null;
           last_message_preview: string | null;
+          needs_human: boolean;
           status_label: string | null;
           subject: string | null;
           takeover_by_user_id: string | null;
@@ -2753,6 +2784,7 @@ export type Database = {
           job_id?: string | null;
           last_message_at?: string | null;
           last_message_preview?: string | null;
+          needs_human?: boolean;
           status_label?: string | null;
           subject?: string | null;
           takeover_by_user_id?: string | null;
@@ -2772,6 +2804,7 @@ export type Database = {
           job_id?: string | null;
           last_message_at?: string | null;
           last_message_preview?: string | null;
+          needs_human?: boolean;
           status_label?: string | null;
           subject?: string | null;
           takeover_by_user_id?: string | null;
@@ -3778,6 +3811,14 @@ export type Database = {
       provision_workspace: {
         Args: { p_catalog: Json; p_workspace_id: string };
         Returns: undefined;
+      };
+      record_inbound: {
+        Args: { p_preview: string; p_thread: string };
+        Returns: undefined;
+      };
+      record_outbound: {
+        Args: { p_count: boolean; p_preview: string; p_thread: string };
+        Returns: number;
       };
       shares_workspace_with: { Args: { p_user_id: string }; Returns: boolean };
       show_limit: { Args: Record<PropertyKey, never>; Returns: number };
