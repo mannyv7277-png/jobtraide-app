@@ -1,0 +1,242 @@
+{
+  "nodes": [
+    {
+      "id": "t1",
+      "type": "trigger",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "data": {
+        "label": "Lead received",
+        "subtitle": "Meta \u00b7 Google \u00b7 website",
+        "config": {
+          "trigger_type": "lead_received",
+          "sources": [
+            "meta",
+            "google",
+            "website"
+          ]
+        }
+      }
+    },
+    {
+      "id": "c1",
+      "type": "crm_action",
+      "position": {
+        "x": 260,
+        "y": 200
+      },
+      "data": {
+        "label": "Create CRM card",
+        "subtitle": "Stage: Enquiry",
+        "config": {
+          "action": "create_enquiry",
+          "params": {
+            "stage_key": "new_enquiry"
+          }
+        }
+      }
+    },
+    {
+      "id": "a1",
+      "type": "ai_agent",
+      "position": {
+        "x": 540,
+        "y": 200
+      },
+      "data": {
+        "label": "AI Agent",
+        "subtitle": "Lead Responder \u00b7 Qualify the lead",
+        "config": {
+          "agent_key": "lead_responder",
+          "goal": "Qualify the lead"
+        }
+      }
+    },
+    {
+      "id": "m1",
+      "type": "sub_model",
+      "position": {
+        "x": 500,
+        "y": 380
+      },
+      "data": {
+        "label": "Claude",
+        "subtitle": "Chat model",
+        "config": {
+          "tier": "fast"
+        }
+      }
+    },
+    {
+      "id": "m2",
+      "type": "sub_memory",
+      "position": {
+        "x": 640,
+        "y": 380
+      },
+      "data": {
+        "label": "Lead history",
+        "subtitle": "Memory",
+        "config": {
+          "source": "lead_history"
+        }
+      }
+    },
+    {
+      "id": "m3",
+      "type": "sub_tool",
+      "position": {
+        "x": 780,
+        "y": 380
+      },
+      "data": {
+        "label": "Calendar",
+        "subtitle": "Tool",
+        "config": {
+          "tool": "get_calendar_availability"
+        }
+      }
+    },
+    {
+      "id": "d1",
+      "type": "condition",
+      "position": {
+        "x": 880,
+        "y": 200
+      },
+      "data": {
+        "label": "Budget over {{budget_threshold}}?",
+        "subtitle": "and in our area",
+        "config": {
+          "logic": "and",
+          "clauses": [
+            {
+              "field": "enquiry.budget_cents",
+              "op": "gte",
+              "value": "{{workspace.budget_threshold_cents}}"
+            },
+            {
+              "field": "enquiry.in_service_area",
+              "op": "is_true"
+            },
+            {
+              "field": "enquiry.qualified",
+              "op": "is_true"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "b1",
+      "type": "calendar_action",
+      "position": {
+        "x": 1160,
+        "y": 100
+      },
+      "data": {
+        "label": "Book survey",
+        "subtitle": "Google Calendar",
+        "config": {
+          "action": "offer_slots",
+          "duration_minutes": 60
+        }
+      }
+    },
+    {
+      "id": "s1",
+      "type": "channel_action",
+      "position": {
+        "x": 1440,
+        "y": 100
+      },
+      "data": {
+        "label": "Send confirmation",
+        "subtitle": "WhatsApp",
+        "config": {
+          "channel": "preferred",
+          "agent_key": "lead_responder",
+          "template": "You're booked for your {{terminology.site_visit}} on {{appointment.date}} at {{appointment.time}}. See you then!"
+        }
+      }
+    },
+    {
+      "id": "h1",
+      "type": "handoff",
+      "position": {
+        "x": 1160,
+        "y": 320
+      },
+      "data": {
+        "label": "Hand to Nurture",
+        "subtitle": "Nurture Agent",
+        "config": {
+          "target": "agent",
+          "agent_key": "nurture",
+          "reason": "Not qualified yet or budget below threshold"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "t1",
+      "target": "c1"
+    },
+    {
+      "id": "e2",
+      "source": "c1",
+      "target": "a1"
+    },
+    {
+      "id": "e3",
+      "source": "a1",
+      "target": "d1"
+    },
+    {
+      "id": "e4",
+      "source": "m1",
+      "target": "a1",
+      "targetHandle": "model"
+    },
+    {
+      "id": "e5",
+      "source": "m2",
+      "target": "a1",
+      "targetHandle": "memory"
+    },
+    {
+      "id": "e6",
+      "source": "m3",
+      "target": "a1",
+      "targetHandle": "tool"
+    },
+    {
+      "id": "e7",
+      "source": "d1",
+      "target": "b1",
+      "sourceHandle": "true",
+      "label": "true"
+    },
+    {
+      "id": "e8",
+      "source": "b1",
+      "target": "s1"
+    },
+    {
+      "id": "e9",
+      "source": "d1",
+      "target": "h1",
+      "sourceHandle": "false",
+      "label": "false"
+    }
+  ],
+  "viewport": {
+    "x": 0,
+    "y": 0,
+    "zoom": 0.8
+  }
+}
