@@ -37,6 +37,8 @@ jobs:
       - name: Unit + RLS isolation tests
         run: pnpm test
       - run: pnpm check:rls
+      - name: Build the Cloudflare Worker (vinext)
+        run: pnpm build:vinext
 
   # Phase 2 acceptance criteria end to end against a real Supabase stack (mock integrations).
   integration:

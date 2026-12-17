@@ -12,7 +12,7 @@ describe("tenant resolution", () => {
     expect(resolveTenantHint("crm.acmeroofing.com", root)).toEqual({ kind: "custom_domain", host: "crm.acmeroofing.com" });
   });
   it("returns none for the root, localhost, IPs and Vercel previews", () => {
-    for (const h of [root, `www.${root}`, "localhost:3000", "127.0.0.1:3000", "jobtraide-git-x.vercel.app", null]) {
+    for (const h of [root, `www.${root}`, "localhost:3000", "127.0.0.1:3000", "jobtraide-git-x.vercel.app", "jobtraide.someone.workers.dev", null]) {
       expect(resolveTenantHint(h, root)).toEqual({ kind: "none" });
     }
   });

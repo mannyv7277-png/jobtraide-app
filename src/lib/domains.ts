@@ -9,8 +9,8 @@ import type { Json } from "@/types/database";
  *
  * Custom domain: the owner enters crm.theircompany.com, adds a CNAME to the platform, and presses
  * Check. Only once DNS points at the platform does it become workspaces.custom_domain (so nobody can
- * claim a domain they don't control). In live mode with VERCEL_TOKEN + VERCEL_PROJECT_ID the domain
- * is also added to the Vercel project so it gets a certificate.
+ * claim a domain they don't control). In live mode with CF_SAAS_API_TOKEN + CF_SAAS_ZONE_ID the
+ * domain is also added as a Cloudflare for SaaS custom hostname so it gets a certificate.
  *
  * Email domain: registered with Resend (live) to get SPF/DKIM records, then verified. Mock mode
  * shows example records and marks the domain verified on Check, so the flow can be demoed.
@@ -27,8 +27,10 @@ export function normalizeDomain(input: string): string | null {
   return HOST.test(d) ? d : null;
 }
 
+/** Where tenants point their CNAME: the Cloudflare for SaaS fallback origin (docs/DEPLOYMENT.md). */
 export function cnameTarget(): string {
-  return (process.env.CUSTOM_DOMAIN_CNAME_TARGET || "cname.vercel-dns.com").toLowerCase();
+  const root = process.env.PLATFORM_ROOT_DOMAIN;
+  return (process.env.CUSTOM_DOMAIN_CNAME_TARGET || (root ? `customers.${root}` : "customers.example.com")).toLowerCase();
 }
 
 export interface DomainState {
@@ -96,18 +98,46 @@ export async function setPendingCustomDomain(workspaceId: string, input: string)
   return { ok: true, domain };
 }
 
-async function addToVercel(domain: string): Promise<string | null> {
-  const token = process.env.VERCEL_TOKEN;
-  const project = process.env.VERCEL_PROJECT_ID;
-  if (!token || !project || integrationsMode() !== "live") return null;
-  const team = process.env.VERCEL_TEAM_ID ? `?teamId=${encodeURIComponent(process.env.VERCEL_TEAM_ID)}` : "";
-  const res = await fetch(`https://api.vercel.com/v10/projects/${encodeURIComponent(project)}/domains${team}`, {
-    method: "POST",
+/** Cloudflare for SaaS custom hostnames: gives a verified tenant domain a certificate. */
+function cloudflareSaas(): { token: string; zone: string } | null {
+  const token = process.env.CF_SAAS_API_TOKEN;
+  const zone = process.env.CF_SAAS_ZONE_ID;
+  if (!token || !zone || integrationsMode() !== "live") return null;
+  return { token, zone };
+}
+
+async function cloudflareApi(path: string, token: string, init: { method?: string; body?: unknown } = {}) {
+  return fetch(`https://api.cloudflare.com/client/v4${path}`, {
+    method: init.method ?? "GET",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ name: domain }),
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+}
+
+async function addCustomHostname(domain: string): Promise<string | null> {
+  const cf = cloudflareSaas();
+  if (!cf) return null;
+  const res = await cloudflareApi(`/zones/${encodeURIComponent(cf.zone)}/custom_hostnames`, cf.token, {
+    method: "POST",
+    body: { hostname: domain, ssl: { method: "http", type: "dv" } },
   });
   if (res.ok || res.status === 409) return null;
-  return `Vercel didn't accept the domain (${res.status}).`;
+  const body = (await res.json().catch(() => null)) as { errors?: { code?: number }[] } | null;
+  // 1406: hostname already exists on this zone.
+  if (body?.errors?.some((e) => e.code === 1406)) return null;
+  return `Cloudflare didn't accept the domain (${res.status}). The certificate may need adding by hand.`;
+}
+
+async function removeCustomHostname(domain: string): Promise<void> {
+  const cf = cloudflareSaas();
+  if (!cf) return;
+  const zone = encodeURIComponent(cf.zone);
+  const res = await cloudflareApi(`/zones/${zone}/custom_hostnames?hostname=${encodeURIComponent(domain)}`, cf.token);
+  if (!res.ok) return;
+  const body = (await res.json().catch(() => null)) as { result?: { id: string }[] } | null;
+  for (const h of body?.result ?? []) {
+    await cloudflareApi(`/zones/${zone}/custom_hostnames/${encodeURIComponent(h.id)}`, cf.token, { method: "DELETE" });
+  }
 }
 
 /** Check DNS for the pending domain; on success it becomes the workspace's custom domain. */
@@ -126,13 +156,15 @@ export async function verifyCustomDomain(workspaceId: string): Promise<DomainSta
     await patchSettings(workspaceId, { custom_domain_state: next });
     return { ...next, domain };
   }
-  const vercelError = await addToVercel(domain);
-  const next: DomainState = { pending: null, status: "verified", checked_at: now, detail: vercelError };
+  const certError = await addCustomHostname(domain);
+  const next: DomainState = { pending: null, status: "verified", checked_at: now, detail: certError };
   await patchSettings(workspaceId, { custom_domain_state: next }, { custom_domain: domain });
   return { ...next, domain };
 }
 
 export async function removeCustomDomain(workspaceId: string) {
+  const { data } = await db().from("workspaces").select("custom_domain").eq("id", workspaceId).maybeSingle();
+  if (data?.custom_domain) await removeCustomHostname(data.custom_domain);
   await patchSettings(workspaceId, { custom_domain_state: {} }, { custom_domain: null });
 }
 

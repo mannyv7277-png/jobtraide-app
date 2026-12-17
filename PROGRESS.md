@@ -58,4 +58,4 @@ Not yet: real Twilio / Resend / Anthropic traffic (needs keys, see .env.example)
 - [x] Error monitoring (`instrumentation.ts`, error boundaries, optional alert webhook), security headers, loading skeleton, skip link
 - [x] `docs/DEPLOYMENT.md` and `docs/ONBOARDING.md`
 - [x] Acceptance tests: `tests/integration/phase4-acceptance.test.ts` (Stripe test-mode payment → paid + receipt automation, retries, partial payments, portal accept, QuickBooks ids, reports vs database totals)
-- [ ] Production deploy with two tenants on separate subdomains/custom domains: needs a hosted Supabase project and a Vercel project (see docs/DEPLOYMENT.md §6)
+- [ ] Production deploy with two tenants on separate subdomains/custom domains: hosted Supabase project `jobtraide` is created and migrated; Cloudflare Workers setup is in the repo; waiting on the owner's Cloudflare account steps (docs/DEPLOYMENT.md §2) and the first deploy

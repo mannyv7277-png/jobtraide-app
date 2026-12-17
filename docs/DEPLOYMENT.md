@@ -1,47 +1,54 @@
 # Deployment
 
-How to put the platform into production: one Next.js app on Vercel, one Supabase project, Inngest for background jobs, and a wildcard subdomain so every tenant gets `{slug}.{PLATFORM_ROOT_DOMAIN}`. Tenants can add their own domain later (Settings → Domains).
+How to put the platform into production: the app runs as one Cloudflare Worker (built with [vinext](https://github.com/cloudflare/vinext), Cloudflare's Next.js-on-Workers build), one Supabase project, Inngest for background jobs, and a wildcard subdomain so every tenant gets `{slug}.{PLATFORM_ROOT_DOMAIN}`. Tenants can add their own domain later (Settings → Domains).
 
 Everything works in mock mode (`INTEGRATIONS_MODE=mock`) with only Supabase configured, so a first deploy can go out before any paid integration is connected.
 
 ## 1. Supabase
 
-1. Create a project (Pro plan recommended for production: daily backups, no pausing). Pick the region closest to your customers.
-2. Apply the migrations from this repo:
+The production project is **jobtraide** (ref `usabfmtclxpltkeejdxq`, us-west-1, Pro org). Migrations 0001–0015 are already applied.
+
+1. For a new project: create it (Pro plan: daily backups, no pausing), then apply the migrations:
    ```bash
    npx supabase link --project-ref <ref>
-   npx supabase db push        # applies supabase/migrations/0001…0014 in order
+   npx supabase db push        # applies supabase/migrations in order
    ```
-3. Authentication → URL configuration: set **Site URL** to `https://app.{PLATFORM_ROOT_DOMAIN}` (or your main tenant URL) and add `https://*.{PLATFORM_ROOT_DOMAIN}/**` plus each tenant custom domain (`https://crm.theircompany.com/**`) to **Redirect URLs**, so magic links and invites return to the right tenant.
-4. Copy the project URL, anon key and service role key for the env vars below. The service role key is server-only.
-5. Create the first platform admin: sign up once, then run in the SQL editor
+2. Authentication → URL configuration: set **Site URL** to `https://app.{PLATFORM_ROOT_DOMAIN}` and add `https://*.{PLATFORM_ROOT_DOMAIN}/**` plus each tenant custom domain (`https://crm.theircompany.com/**`) to **Redirect URLs**, so magic links and invites return to the right tenant.
+3. Project Settings → API: copy the project URL, the anon (publishable) key and the service role key for the env file below. The service role key is server-only.
+4. Create the first platform admin: sign up once on the deployed app, then run in the SQL editor
    ```sql
    update profiles set is_platform_admin = true where id = (select id from auth.users where email = 'you@yourcompany.com');
    ```
 
-## 2. Vercel
+## 2. Cloudflare
 
-1. Import the GitHub repo. Framework: Next.js. Install command `pnpm install`, build `pnpm build`.
-2. Set the environment variables (Production and Preview). See `.env.example` for the full list; the minimum is:
+Use a domain dedicated to the platform (e.g. `jobtraide.com`) as its own zone on the Cloudflare account. The Worker takes every request on that zone (step 5), so don't share the zone with another website.
+
+1. **Deploy credentials.** My Profile → API Tokens → Create token → "Edit Cloudflare Workers" template (add Zone → Workers Routes → Edit for the zone). Note the token and the Account ID (Workers & Pages overview, right column).
+2. **Production env file.** Make a private file in `.env` format with every value from `.env.example` you use (at least the Supabase three, `NEXT_PUBLIC_APP_URL`, `PLATFORM_ROOT_DOMAIN`, `NEXT_PUBLIC_PLATFORM_NAME`, `INTEGRATIONS_MODE`, `APP_ENCRYPTION_KEY`). Keys left out stay in mock mode.
 
    | Variable | Value |
    | --- | --- |
    | `NEXT_PUBLIC_APP_URL` | `https://app.{PLATFORM_ROOT_DOMAIN}` |
-   | `PLATFORM_ROOT_DOMAIN` | e.g. `crm.mvpwebsites.com` |
-   | `NEXT_PUBLIC_PLATFORM_NAME` | name shown on the platform login page |
+   | `PLATFORM_ROOT_DOMAIN` | e.g. `jobtraide.com` |
+   | `NEXT_PUBLIC_PLATFORM_NAME`, `PLATFORM_NAME` | name shown on the platform login page |
    | `INTEGRATIONS_MODE` | `mock` until the integrations below are connected, then `live` |
    | `APP_ENCRYPTION_KEY` | `openssl rand -base64 32` (encrypts tenant OAuth tokens; never rotate without re-connecting tenants) |
    | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | from Supabase |
    | `ANTHROPIC_API_KEY` | enables the real agents (unset = deterministic mock agents) |
    | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | from Inngest (step 3) |
 
-3. Domains (Project → Settings → Domains): add `{PLATFORM_ROOT_DOMAIN}` and the wildcard `*.{PLATFORM_ROOT_DOMAIN}`. Vercel needs its nameservers on the parent domain for wildcard certificates; follow the prompt it shows.
-4. Optional, for tenant custom domains to get certificates automatically: set `VERCEL_TOKEN` (a token with access to the project), `VERCEL_PROJECT_ID` and, for a team, `VERCEL_TEAM_ID`. Without them, add each verified tenant domain in the Vercel dashboard by hand.
+   `NEXT_PUBLIC_*` values are baked in at build time; the rest become encrypted Worker secrets.
+3. **GitHub secrets.** Repo → Settings → Secrets and variables → Actions → New repository secret: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and `PRODUCTION_ENV` (paste the whole env file).
+4. **Deploy.** Actions → **Deploy to Cloudflare** → Run workflow. It builds the Worker (`pnpm build:vinext`) and runs `cf deploy --prebuilt --secrets-file .env.production`. The Worker is named `jobtraide` and is reachable at `jobtraide.<account>.workers.dev` right away (that host shows the platform, not a tenant).
+   From a laptop instead: put the file at `.env.production` and run `pnpm deploy:cloudflare` after `npx cf login`.
+5. **Domains and routing.** In the zone's DNS, add proxied (orange cloud) records: `AAAA {PLATFORM_ROOT_DOMAIN} 100::`, `AAAA *.{PLATFORM_ROOT_DOMAIN} 100::` and `AAAA customers.{PLATFORM_ROOT_DOMAIN} 100::`. Then Workers & Pages → jobtraide → Settings → Domains & Routes → Add route `*/*` on the zone. Universal SSL covers `{root}` and `*.{root}`. (The `*/*` route is what lets tenant custom domains reach the Worker; on a shared zone use the routes `{root}/*` and `*.{root}/*` instead and add custom hostnames' routes by hand.)
+6. **Tenant custom domains (Cloudflare for SaaS).** SSL/TLS → Custom Hostnames: enable it and set the fallback origin to `customers.{PLATFORM_ROOT_DOMAIN}`. Create an API token with Zone → SSL and Certificates → Edit for the zone and add `CF_SAAS_API_TOKEN` and `CF_SAAS_ZONE_ID` to the env file. Tenants then CNAME their domain to `customers.{root}`; Check DNS registers it and Cloudflare issues the certificate (first 100 hostnames are free). Without the token, add each verified domain under Custom Hostnames by hand.
 
 ## 3. Inngest
 
-1. Create an Inngest app and copy the event key and signing key into Vercel.
-2. Sync the app: Inngest → Apps → Sync new app → `https://app.{PLATFORM_ROOT_DOMAIN}/api/inngest`. Re-sync after each deploy (or install the Vercel integration, which does it automatically).
+1. Create an Inngest app and copy the event key and signing key into the env file.
+2. Sync the app: Inngest → Apps → Sync new app → `https://app.{PLATFORM_ROOT_DOMAIN}/api/inngest`. Re-sync after a deploy that changes background jobs.
 3. The crons (hourly scheduled automations, 5-minute message sweep, nightly approval expiry) are defined in code and appear after the sync.
 
 ## 4. Integrations (switch `INTEGRATIONS_MODE=live` when ready)
@@ -61,7 +68,7 @@ OAuth redirect URIs use the main app host, so tenants connect Google/QuickBooks 
 
 ## 5. Monitoring
 
-- Server errors (pages, route handlers, server actions) and error-page views are logged as one JSON line each; filter Vercel logs on `"level":"error"`.
+- Server errors (pages, route handlers, server actions) and error-page views are logged as one JSON line each; filter the Worker's logs (Workers & Pages → jobtraide → Logs; observability is on) on `"level":"error"`.
 - Set `ERROR_WEBHOOK_URL` to a Slack or Discord incoming webhook to get a one-line alert per distinct error (at most every 10 minutes).
 - Platform admin → AI usage shows model cost per workspace per month.
 - Inngest's dashboard shows failed background jobs; the Activity log in each workspace shows everything agents did.
@@ -77,5 +84,11 @@ OAuth redirect URIs use the main app host, so tenants connect Google/QuickBooks 
 
 ## 7. Updating
 
-- Push to `main` → Vercel deploys. Run `npx supabase db push` first when a PR adds a migration (migrations are additive).
-- Re-sync Inngest if functions changed (automatic with the Vercel integration).
+- Merge to `main`, then run **Deploy to Cloudflare**. When a PR adds a migration, apply it first (`npx supabase db push`, or the Supabase SQL editor); migrations are additive.
+- Changing a secret: update `PRODUCTION_ENV` and run the deploy again.
+- Rollback: Workers & Pages → jobtraide → Deployments → pick the previous version → Deploy.
+- Re-sync Inngest if background jobs changed.
+
+## Local Workers runtime
+
+`pnpm dev:vinext` runs the app inside `workerd` (the Workers runtime) on port 3001, reading secrets from `.env.local`. `pnpm dev` (Next.js) still works and is what the tests use. If `pnpm typecheck` complains about `.next/types` after running both, delete `.next`.

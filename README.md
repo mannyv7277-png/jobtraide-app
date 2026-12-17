@@ -45,7 +45,7 @@ pnpm check:rls                    # tenant isolation across every tenant table
 
 ## Deploying
 
-Full production steps (Vercel, Supabase, Inngest, DNS, every integration) are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); setting up a new client is in [docs/ONBOARDING.md](docs/ONBOARDING.md).
+Full production steps (Cloudflare Workers, Supabase, Inngest, DNS, every integration) are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); setting up a new client is in [docs/ONBOARDING.md](docs/ONBOARDING.md).
 
 ### Hosted Supabase project
 
