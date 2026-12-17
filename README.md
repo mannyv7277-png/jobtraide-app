@@ -28,6 +28,10 @@ Everything runs in **mock mode** by default (`INTEGRATIONS_MODE=mock`): messages
 - **Weather:** set `OPENWEATHER_API_KEY` (One Call 3.0) and the location on `/integrations`. Without a key, `workspaces.weather.mock_forecast` is used.
 - **Lead ads:** Meta posts to `/api/webhooks/leads/meta` (`META_APP_SECRET`, `META_VERIFY_TOKEN`, `META_PAGE_ACCESS_TOKEN`; link the page ID on `/integrations`). Google lead forms post to `/api/webhooks/leads/google` with the workspace's Google key.
 - **Supplier emails:** point Postmark inbound at `/api/webhooks/email/inbound` (basic auth password `POSTMARK_INBOUND_WEBHOOK_SECRET`) and set `INBOUND_EMAIL_DOMAIN`; suppliers write to `suppliers+{workspace-slug}@` that domain.
+- **Payments (Stripe):** every invoice's payment link is `/portal/invoice/{token}` (copy it from Invoices or the client page). In mock mode, Pay records a demo payment. Live: set `STRIPE_SECRET_KEY` and a webhook to `/api/webhooks/stripe` with `STRIPE_WEBHOOK_SECRET`. Turn on *Payment received → thank you* to send receipts.
+- **Client quote portal:** `/portal/quote/{token}` (copy from the client page) shows the quote with the tenant's branding and lets the client accept or decline.
+- **QuickBooks Online:** `QBO_CLIENT_ID`, `QBO_CLIENT_SECRET`, `QBO_REDIRECT_URI` (`…/api/integrations/quickbooks/callback`), `QBO_ENVIRONMENT`; Connect and Sync now on `/integrations` (Connect (demo) in mock mode).
+- **Reports:** `/reports` (monthly, CSV export). **Domains:** Settings → Domains. **Platform AI cost:** `/admin/usage`.
 - Every agent send or money action goes through the Supervisor guardrail (`src/lib/supervisor`).
 
 ## Checks
@@ -37,9 +41,13 @@ pnpm lint && pnpm typecheck && pnpm test
 pnpm check:rls                    # tenant isolation across every tenant table
 ```
 
-`pnpm test` also runs the RLS isolation test when `DATABASE_URL` is set, and the Phase 2 acceptance suite (`tests/integration`) when `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` point at a Supabase stack. Without Docker you can test against plain Postgres: `DATABASE_URL=postgres://… pnpm db:reset:plain` (uses `supabase/local/auth_stub.sql`).
+`pnpm test` also runs the RLS isolation test when `DATABASE_URL` is set, and the Phase 2–4 acceptance suites (`tests/integration`) when `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` point at a Supabase stack. Without Docker you can test against plain Postgres: `DATABASE_URL=postgres://… pnpm db:reset:plain` (uses `supabase/local/auth_stub.sql`).
 
-## Deploying to a hosted Supabase project
+## Deploying
+
+Full production steps (Vercel, Supabase, Inngest, DNS, every integration) are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); setting up a new client is in [docs/ONBOARDING.md](docs/ONBOARDING.md).
+
+### Hosted Supabase project
 
 ```bash
 pnpm supabase link --project-ref <ref>

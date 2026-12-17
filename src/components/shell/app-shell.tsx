@@ -27,7 +27,13 @@ export function AppShell(props: AppShellProps) {
   const sidebar = <Sidebar {...props} onNavigate={() => setOpen(false)} />;
   return (
     <div className="min-h-screen lg:pl-[232px]">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[232px] lg:block">{sidebar}</aside>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-ink focus:shadow"
+      >
+        Skip to content
+      </a>
+      <aside aria-label="Main navigation" className="fixed inset-y-0 left-0 z-30 hidden w-[232px] lg:block">{sidebar}</aside>
       <D.Root open={open} onOpenChange={setOpen}>
         <SheetContent title="Navigation">{sidebar}</SheetContent>
       </D.Root>
@@ -39,7 +45,7 @@ export function AppShell(props: AppShellProps) {
           </button>
         }
       />
-      <main className="mx-auto max-w-[1400px] px-4 pb-12 pt-4 sm:px-6">{props.children}</main>
+      <main id="main" tabIndex={-1} className="mx-auto max-w-[1400px] px-4 pb-12 pt-4 outline-none sm:px-6">{props.children}</main>
     </div>
   );
 }

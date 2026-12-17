@@ -7,6 +7,7 @@ const TABS = [
   { href: "/settings", label: "Company & locale" },
   { href: "/settings/branding", label: "Branding" },
   { href: "/settings/divisions", label: "Divisions & terminology" },
+  { href: "/settings/domains", label: "Domains" },
   { href: "/settings/team", label: "Team & seats" },
   { href: "/settings/supervisor-rules", label: "Supervisor rules" },
 ];

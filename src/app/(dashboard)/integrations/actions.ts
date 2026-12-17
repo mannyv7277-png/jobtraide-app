@@ -186,3 +186,56 @@ export async function rotateGoogleLeadsKey(): Promise<IntegrationState> {
   revalidatePath("/integrations");
   return { ok: true };
 }
+
+const StripeSchema = z.object({
+  account_id: z
+    .string()
+    .trim()
+    .regex(/^(acct_[A-Za-z0-9]{6,})?$/, "Stripe account IDs start with acct_")
+    .optional(),
+});
+
+/** Optional Stripe Connect account: payments go to the contractor's own Stripe account. */
+export async function updateStripeAccount(_: IntegrationState, form: FormData): Promise<IntegrationState> {
+  const { workspace } = await requireManager();
+  const parsed = StripeSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const supabase = await createClient();
+  const { data: ws } = await supabase.from("workspaces").select("integrations").eq("id", workspace.id).single();
+  const integrations = (ws?.integrations ?? {}) as Record<string, unknown>;
+  const stripe = { ...((integrations.stripe as object) ?? {}), account_id: parsed.data.account_id || null };
+  const { error } = await supabase
+    .from("workspaces")
+    .update({ integrations: { ...integrations, stripe } as never })
+    .eq("id", workspace.id);
+  if (error) return { error: "Couldn't save." };
+  revalidatePath("/integrations");
+  return { ok: true };
+}
+
+/** Mock mode only: mark QuickBooks connected so the sync can be demoed. */
+export async function connectQuickBooksDemoAction(): Promise<IntegrationState> {
+  const { workspace } = await requireManager();
+  const { integrationsMode } = await import("@/lib/channels");
+  if (integrationsMode() === "live") return { error: "Use Connect QuickBooks in live mode." };
+  const { connectQuickBooksDemo } = await import("@/lib/integrations/quickbooks");
+  await connectQuickBooksDemo(workspace.id);
+  revalidatePath("/integrations");
+  return { ok: true };
+}
+
+export async function disconnectQuickBooksAction(): Promise<IntegrationState> {
+  const { workspace } = await requireManager();
+  const { disconnectQuickBooks } = await import("@/lib/integrations/quickbooks");
+  await disconnectQuickBooks(workspace.id);
+  revalidatePath("/integrations");
+  return { ok: true };
+}
+
+export async function syncQuickBooksAction(): Promise<IntegrationState & { invoices?: number; payments?: number }> {
+  const { workspace } = await requireManager();
+  const { syncAllToQuickBooks } = await import("@/lib/integrations/quickbooks");
+  const r = await syncAllToQuickBooks(workspace.id);
+  revalidatePath("/integrations");
+  return r.error ? { error: r.error } : { ok: true, invoices: r.invoices, payments: r.payments };
+}

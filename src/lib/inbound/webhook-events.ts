@@ -25,3 +25,8 @@ export async function markWebhookProcessed(id: string, error?: string) {
     .update({ processed_at: new Date().toISOString(), error: error ?? null })
     .eq("id", id);
 }
+
+/** Forget a claimed delivery that failed, so the provider's retry is processed. */
+export async function releaseWebhookEvent(id: string) {
+  await db().from("webhook_events").delete().eq("id", id);
+}

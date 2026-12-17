@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { DataTable } from "@/components/shared/data-table";
 import { StatusBadge } from "@/components/shared/status";
+import { CopyLink } from "@/components/shared/copy-link";
+import { invoicePortalUrl, quotePortalUrl } from "@/lib/integrations/stripe";
 import { Card, CardTitle } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatMoney, relativeTime } from "@/lib/tenant/format";
@@ -21,8 +23,8 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
       .select("id, title, status, contract_value_cents, progress_pct, won_at")
       .eq("contact_id", id)
       .order("created_at", { ascending: false }),
-    supabase.from("quotes").select("id, number, status, total_cents, created_at").eq("contact_id", id).order("created_at", { ascending: false }),
-    supabase.from("invoices").select("id, number, status, amount_cents, due_on, stage_label").eq("contact_id", id).order("created_at", { ascending: false }),
+    supabase.from("quotes").select("id, number, status, total_cents, created_at, public_token").eq("contact_id", id).order("created_at", { ascending: false }),
+    supabase.from("invoices").select("id, number, status, amount_cents, due_on, stage_label, public_token").eq("contact_id", id).order("created_at", { ascending: false }),
     supabase
       .from("threads")
       .select("id, channel, status_label, last_message_preview, last_message_at")
@@ -86,6 +88,11 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
                   { header: "Number", cell: (r) => r.number },
                   { header: "Status", cell: (r) => <StatusBadge status={r.status} /> },
                   { header: "Total", cell: (r) => formatMoney(r.total_cents, ws) },
+                  {
+                    header: "Client link",
+                    cell: (r) => (r.public_token && r.status !== "draft" && r.status !== "in_review" ? <CopyLink url={quotePortalUrl(ws, r.public_token)} /> : "—"),
+                    hideOnMobile: true,
+                  },
                 ]}
               />
             </div>
@@ -99,6 +106,11 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
                   { header: "Number", cell: (r) => `${r.number}${r.stage_label ? ` · ${r.stage_label}` : ""}` },
                   { header: "Status", cell: (r) => <StatusBadge status={r.status} /> },
                   { header: "Amount", cell: (r) => formatMoney(r.amount_cents, ws) },
+                  {
+                    header: "Payment link",
+                    cell: (r) => (r.public_token && r.status !== "draft" && r.status !== "void" ? <CopyLink url={invoicePortalUrl(ws, r.public_token)} /> : "—"),
+                    hideOnMobile: true,
+                  },
                 ]}
               />
             </div>

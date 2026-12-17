@@ -26,6 +26,7 @@ export function setDb(client: Admin | null) {
 
 export interface FullWorkspace extends WorkspaceSnap {
   slug: string;
+  custom_domain?: string | null;
   currency: string;
   locale: string;
   terminology: Record<string, string>;
@@ -40,7 +41,7 @@ export async function loadWorkspace(workspaceId: string): Promise<FullWorkspace 
   const { data } = await db()
     .from("workspaces")
     .select(
-      "id, slug, name, timezone, currency, locale, supervisor_mode, suspended_at, owner_display_name, quiet_hours, settings, terminology, qualification_questions, divisions, service_area, trade_preset, integrations",
+      "id, slug, custom_domain, name, timezone, currency, locale, supervisor_mode, suspended_at, owner_display_name, quiet_hours, settings, terminology, qualification_questions, divisions, service_area, trade_preset, integrations",
     )
     .eq("id", workspaceId)
     .maybeSingle();
