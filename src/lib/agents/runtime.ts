@@ -68,7 +68,10 @@ export function historyToMessages(history: TurnData["history"], trigger: { type:
   }
   if (turns[0]?.role === "assistant") turns.unshift({ role: "user", text: `(Conversation started by ${companyName}.)` });
   if (!turns.length || turns.at(-1)!.role === "assistant") {
-    turns.push({ role: "user", text: `(No new message from the customer. Trigger: ${trigger.type}. Decide whether anything should be sent; answer NO_REPLY if not.)` });
+    turns.push({
+      role: "user",
+      text: `(No new message from the customer. Trigger: ${trigger.type}. Decide whether anything should be sent; answer NO_REPLY if not.)`,
+    });
   }
   return turns.map((t) => ({ role: t.role, content: t.text }));
 }
@@ -128,7 +131,11 @@ async function anthropicTurn(
         if (out.kind === "read") results.push({ type: "tool_result", tool_use_id: block.id, content: JSON.stringify(out.result ?? null) });
         else if (out.kind === "action") {
           actions.push(out.action);
-          results.push({ type: "tool_result", tool_use_id: block.id, content: "Proposed. The Supervisor reviews it after your reply; don't tell the customer it's done yet." });
+          results.push({
+            type: "tool_result",
+            tool_use_id: block.id,
+            content: "Proposed. The Supervisor reviews it after your reply; don't tell the customer it's done yet.",
+          });
         } else results.push({ type: "tool_result", tool_use_id: block.id, content: out.error, is_error: true });
       }
       messages.push({ role: "user", content: results });
@@ -166,10 +173,12 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
     ? (await db().from("agents").select("*").eq("workspace_id", ws.id).eq("id", input.agentId).maybeSingle()).data
     : await loadAgentByKey(ws.id, input.agentKey ?? "lead_responder");
   if (!agentRow) return { actions: [], outcomes: [], summary: "Agent not found", skipped: "no_agent", engine: "none" };
-  if (!agentRow.enabled || agentRow.paused_at) return { actions: [], outcomes: [], summary: `${agentRow.name} is paused`, skipped: "agent_paused", engine: "none" };
+  if (!agentRow.enabled || agentRow.paused_at)
+    return { actions: [], outcomes: [], summary: `${agentRow.name} is paused`, skipped: "agent_paused", engine: "none" };
 
   const data = await loadTurnData(ws, { threadId: input.threadId, contactId: input.contactId });
-  if (data.thread && !data.thread.ai_enabled) return { actions: [], outcomes: [], summary: "A person took over this thread", skipped: "human_takeover", engine: "none" };
+  if (data.thread && !data.thread.ai_enabled)
+    return { actions: [], outcomes: [], summary: "A person took over this thread", skipped: "human_takeover", engine: "none" };
   if (ws.supervisor_mode === "paused") {
     // Inbound is stored; nothing is drafted while Pause all is on.
     return { actions: [], outcomes: [], summary: "Pause all is on", skipped: "paused", engine: "none" };
@@ -192,7 +201,13 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
   if (!runId && !input.dryRun) {
     const { data: run } = await db()
       .from("workflow_runs")
-      .insert({ workspace_id: ws.id, agent_id: agentRow.id, status: "running", trigger_event: input.trigger.type, trigger_payload: input.trigger.payload as never })
+      .insert({
+        workspace_id: ws.id,
+        agent_id: agentRow.id,
+        status: "running",
+        trigger_event: input.trigger.type,
+        trigger_payload: input.trigger.payload as never,
+      })
       .select("id")
       .single();
     runId = run?.id ?? null;
@@ -208,7 +223,14 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
       const r = await anthropicTurn(client, ws, agentRow, data, ctx, input.trigger, runId);
       reply = r.reply;
       actions = r.actions;
-      if (r.refused) actions.push({ type: "handoff_to_human", reason: "The AI declined to answer this one", urgency: "normal", threadId: ctx.threadId ?? undefined, contactId: ctx.contactId ?? undefined });
+      if (r.refused)
+        actions.push({
+          type: "handoff_to_human",
+          reason: "The AI declined to answer this one",
+          urgency: "normal",
+          threadId: ctx.threadId ?? undefined,
+          contactId: ctx.contactId ?? undefined,
+        });
       summary = reply ? `Replied to ${data.contact?.full_name ?? "a customer"}` : r.refused ? "Handed off (AI declined)" : "No reply needed";
     } else {
       const r = await mockAgentTurn(ws, agentRow, data, input.trigger, now);
@@ -233,18 +255,38 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
     const ordered = orderActions(actions, replyAction);
     const outcomes: ProposedOutcome[] = [];
     for (const action of ordered) {
-      const result = await executeGuardedAction(action, { workspaceId: ws.id, agentId: agentRow.id, runId: runId ?? undefined, dryRun: input.dryRun, source: "agent", now });
+      const result = await executeGuardedAction(action, {
+        workspaceId: ws.id,
+        agentId: agentRow.id,
+        runId: runId ?? undefined,
+        dryRun: input.dryRun,
+        source: "agent",
+        now,
+      });
       outcomes.push({ action, result });
     }
 
     if (!input.dryRun) {
-      if (runId) await db().from("workflow_runs").update({ status: "succeeded", finished_at: new Date().toISOString(), needed_human: outcomes.some((o) => o.result.outcome === "needs_approval") }).eq("id", runId);
+      if (runId)
+        await db()
+          .from("workflow_runs")
+          .update({ status: "succeeded", finished_at: new Date().toISOString(), needed_human: outcomes.some((o) => o.result.outcome === "needs_approval") })
+          .eq("id", runId);
       const needsYou = outcomes.some((o) => o.result.outcome === "needs_approval");
       await db()
         .from("agents")
         .update({ status: needsYou ? "needs_you" : "working", current_task: summary.slice(0, 200) })
         .eq("id", agentRow.id);
-      await logActivity({ workspaceId: ws.id, actorType: "agent", agentId: agentRow.id, action: "agent.turn", summary: `${agentRow.name}: ${summary}`, entityType: "thread", entityId: ctx.threadId, metadata: { engine, run_id: runId } });
+      await logActivity({
+        workspaceId: ws.id,
+        actorType: "agent",
+        agentId: agentRow.id,
+        action: "agent.turn",
+        summary: `${agentRow.name}: ${summary}`,
+        entityType: "thread",
+        entityId: ctx.threadId,
+        metadata: { engine, run_id: runId },
+      });
     }
 
     const handoff = actions.find((a) => a.type === "handoff_to_human");
@@ -260,7 +302,10 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     if (runId) await db().from("workflow_runs").update({ status: "failed", error, finished_at: new Date().toISOString() }).eq("id", runId);
-    await db().from("agents").update({ status: "error", current_task: `Error: ${error}`.slice(0, 200) }).eq("id", agentRow.id);
+    await db()
+      .from("agents")
+      .update({ status: "error", current_task: `Error: ${error}`.slice(0, 200) })
+      .eq("id", agentRow.id);
     throw e;
   }
 }

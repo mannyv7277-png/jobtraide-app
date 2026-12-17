@@ -62,7 +62,13 @@ describe.skipIf(!hasSupabase)("Phase 2 acceptance", () => {
     expect(await textBackMissedCall(data)).toMatchObject({ skipped: "already texted back" });
 
     // They reply; the Lead Responder asks the first qualification question.
-    const inbound = await recordInbound({ workspaceId: ws.id, contactId: data.contactId, channel: "sms", body: "Hi, I need a kitchen remodel", enquiryId: data.enquiryId });
+    const inbound = await recordInbound({
+      workspaceId: ws.id,
+      contactId: data.contactId,
+      channel: "sms",
+      body: "Hi, I need a kitchen remodel",
+      enquiryId: data.enquiryId,
+    });
     const turn = await respondToThread({ workspaceId: ws.id, threadId: inbound.threadId, trigger: { type: "message/inbound", payload: {} } });
     expect(turn?.engine).toBe("mock");
     expect(turn?.outcomes.find((o) => o.action.type === "send_message")?.result.outcome).toBe("executed");
@@ -127,7 +133,10 @@ describe.skipIf(!hasSupabase)("Phase 2 acceptance", () => {
     await setMode(ws.id, "paused");
     const contact = await makeContact(ws.id);
     for (const key of ["lead_responder", "nurture", "payments", "scheduler"]) {
-      const r = await executeGuardedAction({ type: "send_message", channel: "sms", contactId: contact.id, body: "hello" }, { workspaceId: ws.id, agentId: ws.agentId(key) });
+      const r = await executeGuardedAction(
+        { type: "send_message", channel: "sms", contactId: contact.id, body: "hello" },
+        { workspaceId: ws.id, agentId: ws.agentId(key) },
+      );
       expect(r).toMatchObject({ outcome: "blocked", rule: "pause_all" });
     }
     const threadId = await ensureThread(ws.id, contact.id, "sms");
@@ -150,8 +159,14 @@ describe.skipIf(!hasSupabase)("Phase 2 acceptance", () => {
       .insert({ workspace_id: ws.id, number: "INV-1", contact_id: contact.id, status: "overdue", amount_cents: 500_000, due_on: "2026-01-01" })
       .select("id")
       .single();
-    const d = await executeGuardedAction({ type: "apply_discount", quoteId: quote!.id, discountPct: 5 }, { workspaceId: ws.id, agentId: ws.agentId("sequence") });
-    const f = await executeGuardedAction({ type: "apply_late_fee", invoiceId: invoice!.id, feePct: 2 }, { workspaceId: ws.id, agentId: ws.agentId("payments") });
+    const d = await executeGuardedAction(
+      { type: "apply_discount", quoteId: quote!.id, discountPct: 5 },
+      { workspaceId: ws.id, agentId: ws.agentId("sequence") },
+    );
+    const f = await executeGuardedAction(
+      { type: "apply_late_fee", invoiceId: invoice!.id, feePct: 2 },
+      { workspaceId: ws.id, agentId: ws.agentId("payments") },
+    );
     expect(d.outcome).toBe("needs_approval");
     expect(f.outcome).toBe("needs_approval");
     const { data: q } = await db.from("quotes").select("discount_cents").eq("id", quote!.id).single();
@@ -200,7 +215,11 @@ describe.skipIf(!hasSupabase)("Phase 2 acceptance", () => {
     expect((await send("three")).outcome).toBe("executed");
     expect(await send("four")).toMatchObject({ outcome: "blocked", rule: "max_unanswered" });
     expect(mockOutbox()).toHaveLength(3);
-    const { data: thread } = await db.from("threads").select("ai_enabled, needs_human, status_label, unanswered_outbound_count").eq("contact_id", contact.id).single();
+    const { data: thread } = await db
+      .from("threads")
+      .select("ai_enabled, needs_human, status_label, unanswered_outbound_count")
+      .eq("contact_id", contact.id)
+      .single();
     expect(thread).toMatchObject({ ai_enabled: false, needs_human: true, status_label: "Needs you", unanswered_outbound_count: 3 });
     const { data: tasks } = await db.from("tasks").select("title").eq("contact_id", contact.id);
     expect(tasks).toEqual([{ title: "Lead not responding — try a call" }]);
@@ -220,7 +239,10 @@ describe.skipIf(!hasSupabase)("Phase 2 acceptance", () => {
     const contact = await makeContact(ws.id);
     const threadId = await ensureThread(ws.id, contact.id, "sms");
     await db.from("threads").update({ ai_enabled: false }).eq("id", threadId);
-    const r = await executeGuardedAction({ type: "send_message", channel: "sms", contactId: contact.id, threadId, body: "AI reply" }, { workspaceId: ws.id, agentId: ws.agentId("lead_responder") });
+    const r = await executeGuardedAction(
+      { type: "send_message", channel: "sms", contactId: contact.id, threadId, body: "AI reply" },
+      { workspaceId: ws.id, agentId: ws.agentId("lead_responder") },
+    );
     expect(r).toMatchObject({ outcome: "blocked", rule: "human_takeover" });
     const inbound = await recordInbound({ workspaceId: ws.id, contactId: contact.id, channel: "sms", body: "Hello?" });
     expect(inbound.aiEnabled).toBe(false);
@@ -231,7 +253,10 @@ describe.skipIf(!hasSupabase)("Phase 2 acceptance", () => {
   it("STOP opts the contact out and cancels anything waiting", async () => {
     await setMode(ws.id, "ask_before_sending");
     const contact = await makeContact(ws.id);
-    const held = (await executeGuardedAction({ type: "send_message", channel: "sms", contactId: contact.id, body: "pending" }, { workspaceId: ws.id, agentId: ws.agentId("nurture") })) as {
+    const held = (await executeGuardedAction(
+      { type: "send_message", channel: "sms", contactId: contact.id, body: "pending" },
+      { workspaceId: ws.id, agentId: ws.agentId("nurture") },
+    )) as {
       approvalId: string;
     };
     const r = await recordInbound({ workspaceId: ws.id, contactId: contact.id, channel: "sms", body: "STOP" });
@@ -239,7 +264,10 @@ describe.skipIf(!hasSupabase)("Phase 2 acceptance", () => {
     const { data: a } = await db.from("approvals").select("status").eq("id", held.approvalId).single();
     expect(a!.status).toBe("cancelled");
     await setMode(ws.id, "autopilot");
-    const blocked = await executeGuardedAction({ type: "send_message", channel: "sms", contactId: contact.id, body: "hi" }, { workspaceId: ws.id, agentId: ws.agentId("nurture") });
+    const blocked = await executeGuardedAction(
+      { type: "send_message", channel: "sms", contactId: contact.id, body: "hi" },
+      { workspaceId: ws.id, agentId: ws.agentId("nurture") },
+    );
     expect(blocked).toMatchObject({ outcome: "blocked", rule: "consent" });
   });
 });

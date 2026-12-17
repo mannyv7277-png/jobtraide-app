@@ -13,7 +13,14 @@ export const DEFAULT_TEXT_BACK = "Sorry we missed your call! This is {company}. 
  * A call ended without being answered (status callback, spec 15.2): mark it missed, make sure there
  * is a contact, enquiry and SMS thread, and start the text-back job.
  */
-export async function recordMissedCall(input: { workspaceId: string; from: string; to: string; callSid: string; status: string; durationSeconds?: number | null }) {
+export async function recordMissedCall(input: {
+  workspaceId: string;
+  from: string;
+  to: string;
+  callSid: string;
+  status: string;
+  durationSeconds?: number | null;
+}) {
   const from = normalizePhone(input.from);
   if (!from) throw new Error("Missed call without a caller number");
   const contact = await findOrCreateContact({ workspaceId: input.workspaceId, phone: from, source: "missed_call", channel: "sms" });
@@ -41,7 +48,14 @@ export async function recordMissedCall(input: { workspaceId: string; from: strin
     callLogId = data.id;
   }
 
-  await logActivity({ workspaceId: input.workspaceId, actorType: "contact", action: "call.missed", summary: `Missed call from ${contact.fullName ?? from}`, entityType: "call_log", entityId: callLogId });
+  await logActivity({
+    workspaceId: input.workspaceId,
+    actorType: "contact",
+    action: "call.missed",
+    summary: `Missed call from ${contact.fullName ?? from}`,
+    entityType: "call_log",
+    entityId: callLogId,
+  });
   const data: AppEvents["call/missed"] = { workspaceId: input.workspaceId, callLogId, contactId: contact.id, threadId, enquiryId: enquiry.id };
   return { ...data, contactCreated: contact.created };
 }
@@ -54,11 +68,20 @@ export async function textBackMissedCall(data: AppEvents["call/missed"]) {
   if (call?.text_back_sent_at) return { skipped: "already texted back" };
 
   const lead = await loadAgentByKey(data.workspaceId, "lead_responder");
-  const template = typeof ws.settings.missed_call_text_back === "string" && ws.settings.missed_call_text_back ? ws.settings.missed_call_text_back : DEFAULT_TEXT_BACK;
+  const template =
+    typeof ws.settings.missed_call_text_back === "string" && ws.settings.missed_call_text_back ? ws.settings.missed_call_text_back : DEFAULT_TEXT_BACK;
   const body = template.replace(/\{company\}/g, ws.name);
 
   const result = await executeGuardedAction(
-    { type: "send_message", channel: "sms", contactId: data.contactId, threadId: data.threadId, body, transactional: true, metadata: { text_back_call_id: data.callLogId } },
+    {
+      type: "send_message",
+      channel: "sms",
+      contactId: data.contactId,
+      threadId: data.threadId,
+      body,
+      transactional: true,
+      metadata: { text_back_call_id: data.callLogId },
+    },
     { workspaceId: data.workspaceId, agentId: lead?.id, source: "agent" },
   );
 
@@ -71,7 +94,13 @@ export async function textBackMissedCall(data: AppEvents["call/missed"]) {
       .eq("id", lead.id);
     await db().from("threads").update({ assigned_agent_id: lead.id }).eq("id", data.threadId);
     if (data.enquiryId) await db().from("enquiries").update({ assigned_agent_id: lead.id }).eq("id", data.enquiryId);
-    await logDecision({ workspaceId: data.workspaceId, agentId: lead.id, kind: "routed", title: "Gave the Lead Responder a missed call", detail: `${who} · ${result.outcome.replace(/_/g, " ")}` });
+    await logDecision({
+      workspaceId: data.workspaceId,
+      agentId: lead.id,
+      kind: "routed",
+      title: "Gave the Lead Responder a missed call",
+      detail: `${who} · ${result.outcome.replace(/_/g, " ")}`,
+    });
   }
   return result;
 }

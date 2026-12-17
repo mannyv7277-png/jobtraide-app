@@ -34,11 +34,7 @@ export async function deliverMessage(input: {
 
   let messageId = input.messageId;
   if (messageId) {
-    await db()
-      .from("messages")
-      .update({ body: input.body, status: "queued", scheduled_for: null, error: null })
-      .eq("workspace_id", ws.id)
-      .eq("id", messageId);
+    await db().from("messages").update({ body: input.body, status: "queued", scheduled_for: null, error: null }).eq("workspace_id", ws.id).eq("id", messageId);
   } else {
     const { data, error } = await db()
       .from("messages")
@@ -75,10 +71,7 @@ export async function deliverMessage(input: {
   try {
     const sent = await getAdapter(channel, channelConfig(ws)).send({ workspaceId: ws.id, to, body: input.body, subject: input.subject, messageId });
     const now = new Date().toISOString();
-    await db()
-      .from("messages")
-      .update({ status: "sent", provider_message_id: sent.providerMessageId, sent_at: now, error: null })
-      .eq("id", messageId);
+    await db().from("messages").update({ status: "sent", provider_message_id: sent.providerMessageId, sent_at: now, error: null }).eq("id", messageId);
     await db().rpc("record_outbound", { p_thread: threadId, p_preview: preview(input.body), p_count: input.countUnanswered });
     await db().from("contacts").update({ last_outbound_at: now, last_activity_at: now }).eq("id", contact.id);
     if (input.textBackCallId) await db().from("call_logs").update({ text_back_sent_at: now }).eq("workspace_id", ws.id).eq("id", input.textBackCallId);
@@ -153,7 +146,12 @@ export async function executeAction(action: GuardedAction, ctx: GuardContext): P
       }
 
       case "reschedule_appointment": {
-        const { data: appt } = await db().from("appointments").select("starts_at, ends_at").eq("workspace_id", wsId).eq("id", action.appointmentId).maybeSingle();
+        const { data: appt } = await db()
+          .from("appointments")
+          .select("starts_at, ends_at")
+          .eq("workspace_id", wsId)
+          .eq("id", action.appointmentId)
+          .maybeSingle();
         if (!appt) throw new Error("Appointment not found");
         const duration = new Date(appt.ends_at).getTime() - new Date(appt.starts_at).getTime();
         const starts = new Date(action.newStartsAt);
@@ -167,7 +165,12 @@ export async function executeAction(action: GuardedAction, ctx: GuardContext): P
       }
 
       case "apply_late_fee": {
-        const { data: inv } = await db().from("invoices").select("amount_cents, late_fee_cents").eq("workspace_id", wsId).eq("id", action.invoiceId).maybeSingle();
+        const { data: inv } = await db()
+          .from("invoices")
+          .select("amount_cents, late_fee_cents")
+          .eq("workspace_id", wsId)
+          .eq("id", action.invoiceId)
+          .maybeSingle();
         if (!inv) throw new Error("Invoice not found");
         const fee = Math.round((Number(inv.amount_cents) * action.feePct) / 100);
         const { error } = await db()
@@ -193,7 +196,11 @@ export async function executeAction(action: GuardedAction, ctx: GuardContext): P
       }
 
       case "send_quote": {
-        const { error } = await db().from("quotes").update({ status: "sent", sent_at: new Date().toISOString() }).eq("workspace_id", wsId).eq("id", action.quoteId);
+        const { error } = await db()
+          .from("quotes")
+          .update({ status: "sent", sent_at: new Date().toISOString() })
+          .eq("workspace_id", wsId)
+          .eq("id", action.quoteId);
         if (error) throw new Error(error.message);
         return { ok: true, result: { quoteId: action.quoteId } };
       }
@@ -235,7 +242,12 @@ export async function executeAction(action: GuardedAction, ctx: GuardContext): P
       }
 
       case "update_qualification": {
-        const { data: enq } = await db().from("enquiries").select("qualification, contact_id").eq("workspace_id", wsId).eq("id", action.enquiryId).maybeSingle();
+        const { data: enq } = await db()
+          .from("enquiries")
+          .select("qualification, contact_id")
+          .eq("workspace_id", wsId)
+          .eq("id", action.enquiryId)
+          .maybeSingle();
         if (!enq) throw new Error("Enquiry not found");
         const qualification = { ...((enq.qualification as Record<string, unknown>) ?? {}), ...action.answers };
         const patch: { qualification: NonNullable<Json>; division_key?: string } = { qualification: qualification as NonNullable<Json> };
@@ -254,7 +266,12 @@ export async function executeAction(action: GuardedAction, ctx: GuardContext): P
             ...(name && !c?.full_name ? { full_name: name } : {}),
           })
           .eq("id", enq.contact_id);
-        await db().from("threads").update({ status_label: "Qualifying" }).eq("workspace_id", wsId).eq("enquiry_id", action.enquiryId).eq("status_label", "New lead");
+        await db()
+          .from("threads")
+          .update({ status_label: "Qualifying" })
+          .eq("workspace_id", wsId)
+          .eq("enquiry_id", action.enquiryId)
+          .eq("status_label", "New lead");
         return { ok: true, result: { saved: Object.keys(action.answers) } };
       }
 
@@ -294,7 +311,13 @@ export async function executeAction(action: GuardedAction, ctx: GuardContext): P
           .select("id")
           .single();
         await notify(wsId, `${name} needs a person`, action.reason, action.threadId ? `/enquiries?t=${action.threadId}` : undefined);
-        await logDecision({ workspaceId: wsId, agentId: ctx.agentId, kind: "handed_off", title: `Handed ${name} to ${ws.owner_display_name ?? "the team"}`, detail: action.reason });
+        await logDecision({
+          workspaceId: wsId,
+          agentId: ctx.agentId,
+          kind: "handed_off",
+          title: `Handed ${name} to ${ws.owner_display_name ?? "the team"}`,
+          detail: action.reason,
+        });
         return { ok: true, result: { taskId: task?.id } };
       }
 
@@ -310,7 +333,13 @@ export async function executeAction(action: GuardedAction, ctx: GuardContext): P
 
       case "stop_sequence": {
         const name = await contactName(wsId, action.contactId);
-        await logDecision({ workspaceId: wsId, agentId: ctx.agentId, kind: "stopped_sequence", title: "Stopped a sequence early", detail: `${name} · ${action.reason}` });
+        await logDecision({
+          workspaceId: wsId,
+          agentId: ctx.agentId,
+          kind: "stopped_sequence",
+          title: "Stopped a sequence early",
+          detail: `${name} · ${action.reason}`,
+        });
         return { ok: true, result: { stopped: action.sequenceKey } };
       }
 

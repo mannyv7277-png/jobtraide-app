@@ -26,7 +26,13 @@ export async function sendQueuedMessage(messageId: string, now = new Date()): Pr
 
 /** Safety net (cron): send every queued message whose time has come. */
 export async function flushDueMessages(now = new Date(), limit = 100): Promise<number> {
-  const { data } = await db().from("messages").select("id").eq("status", "queued").not("scheduled_for", "is", null).lte("scheduled_for", now.toISOString()).limit(limit);
+  const { data } = await db()
+    .from("messages")
+    .select("id")
+    .eq("status", "queued")
+    .not("scheduled_for", "is", null)
+    .lte("scheduled_for", now.toISOString())
+    .limit(limit);
   let sent = 0;
   for (const row of data ?? []) {
     const r = await sendQueuedMessage(row.id, now);

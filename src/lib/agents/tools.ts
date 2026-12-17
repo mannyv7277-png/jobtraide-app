@@ -50,7 +50,8 @@ export function inServiceArea(area: Record<string, unknown>, zip: string): { in_
   const z5 = zip.trim().slice(0, 5);
   if (!/^\d{5}$/.test(z5)) return { in_area: false, reason: "Not a valid US ZIP code" };
   const allow = Array.isArray(area.zip_allowlist) ? (area.zip_allowlist as string[]) : [];
-  if (allow.length) return allow.includes(z5) ? { in_area: true, reason: "ZIP is on the service list" } : { in_area: false, reason: "ZIP is not on the service list" };
+  if (allow.length)
+    return allow.includes(z5) ? { in_area: true, reason: "ZIP is on the service list" } : { in_area: false, reason: "ZIP is not on the service list" };
   const center = typeof area.center_zip === "string" ? area.center_zip : null;
   if (!center) return { in_area: true, reason: "No service area set; the team will confirm" };
   const d = Math.abs(Number(z5.slice(0, 3)) - Number(center.slice(0, 3)));
@@ -266,7 +267,14 @@ export const TOOLS = [
     agents: "*",
     schema: z.strictObject({ title: z.string(), description: z.string().optional(), priority: z.enum(["low", "normal", "high", "urgent"]) }),
     toAction(i, ctx) {
-      return { type: "create_task", title: i.title, description: i.description, priority: i.priority, contactId: ctx.contactId ?? undefined, enquiryId: ctx.enquiryId ?? undefined };
+      return {
+        type: "create_task",
+        title: i.title,
+        description: i.description,
+        priority: i.priority,
+        contactId: ctx.contactId ?? undefined,
+        enquiryId: ctx.enquiryId ?? undefined,
+      };
     },
   }),
   def({
@@ -284,9 +292,20 @@ export const TOOLS = [
     description: "Pass the customer to another agent (e.g. nurture when they are not ready yet, scheduler for bookings).",
     kind: "write",
     agents: "*",
-    schema: z.strictObject({ agent_key: z.enum(["lead_responder", "nurture", "sequence", "scheduler", "payments", "site_ops", "supplier", "reputation"]), reason: z.string() }),
+    schema: z.strictObject({
+      agent_key: z.enum(["lead_responder", "nurture", "sequence", "scheduler", "payments", "site_ops", "supplier", "reputation"]),
+      reason: z.string(),
+    }),
     toAction(i, ctx) {
-      return needContact(ctx) ?? { type: "handoff_to_agent", agentKey: i.agent_key, contactId: ctx.contactId!, reason: i.reason, threadId: ctx.threadId ?? undefined };
+      return (
+        needContact(ctx) ?? {
+          type: "handoff_to_agent",
+          agentKey: i.agent_key,
+          contactId: ctx.contactId!,
+          reason: i.reason,
+          threadId: ctx.threadId ?? undefined,
+        }
+      );
     },
   }),
   def({
@@ -321,7 +340,8 @@ export const TOOLS = [
   }),
   def({
     name: "send_message",
-    description: "Send a message to this customer on a channel other than the current conversation. Your normal reply is sent automatically; don't use this for it.",
+    description:
+      "Send a message to this customer on a channel other than the current conversation. Your normal reply is sent automatically; don't use this for it.",
     kind: "send",
     agents: "*",
     schema: z.strictObject({ channel: z.enum(["sms", "whatsapp", "email"]), body: z.string(), subject: z.string().optional() }),

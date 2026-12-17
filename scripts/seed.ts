@@ -909,7 +909,10 @@ async function seedTenant(db: Db, spec: TenantSpec, adminUserId: string) {
         approval_id: approvalId,
         created_at: new Date(now.getTime() - 4 * 60_000),
       });
-      await db.query(`update approvals set action_payload = jsonb_set(action_payload, '{action,messageId}', to_jsonb($2::text)) where id = $1`, [approvalId, messageId]);
+      await db.query(`update approvals set action_payload = jsonb_set(action_payload, '{action,messageId}', to_jsonb($2::text)) where id = $1`, [
+        approvalId,
+        messageId,
+      ]);
     }
   }
 

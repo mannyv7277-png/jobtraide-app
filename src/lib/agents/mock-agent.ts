@@ -42,7 +42,13 @@ function pickSlot(text: string, offered: Slot[], tz: string): Slot | null {
   return null;
 }
 
-export async function mockAgentTurn(ws: FullWorkspace, agent: { key: string; name: string }, data: TurnData, trigger: { type: string }, now: Date): Promise<MockTurn> {
+export async function mockAgentTurn(
+  ws: FullWorkspace,
+  agent: { key: string; name: string },
+  data: TurnData,
+  trigger: { type: string },
+  now: Date,
+): Promise<MockTurn> {
   const owner = ws.owner_display_name || "the team";
   const visit = term(ws.terminology, "site_visit").toLowerCase();
   const first = data.contact?.full_name?.split(" ")[0];
@@ -54,12 +60,22 @@ export async function mockAgentTurn(ws: FullWorkspace, agent: { key: string; nam
   const contactId = data.contact?.id;
 
   if (agent.key !== "lead_responder") {
-    return { reply: text ? `Thanks${first ? ` ${first}` : ""}! I've passed this to the team and someone will follow up soon.` : null, actions, summary: `${agent.name} acknowledged` };
+    return {
+      reply: text ? `Thanks${first ? ` ${first}` : ""}! I've passed this to the team and someone will follow up soon.` : null,
+      actions,
+      summary: `${agent.name} acknowledged`,
+    };
   }
 
   if (text && (DANGER_RE.test(text) || UPSET_RE.test(text) || HUMAN_RE.test(text))) {
     const danger = DANGER_RE.test(text);
-    actions.push({ type: "handoff_to_human", reason: danger ? "Possible safety issue" : HUMAN_RE.test(text) ? "Asked for a person" : "Upset or complaint", urgency: danger ? "high" : "normal", threadId, contactId });
+    actions.push({
+      type: "handoff_to_human",
+      reason: danger ? "Possible safety issue" : HUMAN_RE.test(text) ? "Asked for a person" : "Upset or complaint",
+      urgency: danger ? "high" : "normal",
+      threadId,
+      contactId,
+    });
     const reply = danger
       ? `That sounds urgent. If anyone is in danger, please call 911 or your utility right away. I'm getting ${owner} on this now.`
       : `No problem${first ? `, ${first}` : ""}. I'm passing this to ${owner} now and they'll get back to you shortly.`;
@@ -79,7 +95,11 @@ export async function mockAgentTurn(ws: FullWorkspace, agent: { key: string; nam
     if (slot) {
       actions.push({ type: "book_appointment", contactId, enquiryId, startsAt: slot.starts_at, endsAt: slot.ends_at, kind: "site_visit" });
       if (enquiryId) actions.push({ type: "update_qualification", enquiryId, answers: { _offered: null, _pending: null } });
-      return { reply: `You're booked for your ${visit} on ${slot.label}. We'll send a reminder the day before. Thanks${first ? `, ${first}` : ""}!`, actions, summary: `Booked a ${visit} for ${data.contact?.full_name ?? "a lead"}` };
+      return {
+        reply: `You're booked for your ${visit} on ${slot.label}. We'll send a reminder the day before. Thanks${first ? `, ${first}` : ""}!`,
+        actions,
+        summary: `Booked a ${visit} for ${data.contact?.full_name ?? "a lead"}`,
+      };
     }
   }
 
@@ -103,11 +123,12 @@ export async function mockAgentTurn(ws: FullWorkspace, agent: { key: string; nam
   if (askedPrice) prefix = `Pricing depends on the ${visit}, so the team will confirm a number once they've seen it. `;
 
   const questions = ws.qualification_questions.filter((x) => (x as { required?: boolean }).required !== false && x.key !== "photos");
-  const open = questions.filter((x) => !(x.key === "name" && data.contact?.full_name) && (answers[x.key] === undefined || answers[x.key] === null || answers[x.key] === ""));
+  const open = questions.filter(
+    (x) => !(x.key === "name" && data.contact?.full_name) && (answers[x.key] === undefined || answers[x.key] === null || answers[x.key] === ""),
+  );
   const nextQ = open[0];
 
-  const greeting =
-    !aiSpokeBefore && trigger.type !== "call/missed" ? `Hi${first ? ` ${first}` : ""}, thanks for reaching out to ${ws.name}! ` : "";
+  const greeting = !aiSpokeBefore && trigger.type !== "call/missed" ? `Hi${first ? ` ${first}` : ""}, thanks for reaching out to ${ws.name}! ` : "";
 
   if (nextQ && enquiryId) {
     actions.push({ type: "update_qualification", enquiryId, answers: { _pending: nextQ.key } });
@@ -123,7 +144,11 @@ export async function mockAgentTurn(ws: FullWorkspace, agent: { key: string; nam
     if (slots.length) {
       actions.push({ type: "update_qualification", enquiryId, answers: { _offered: slots } });
       const list = slots.map((s, i) => `${i + 1}) ${s.label}`).join(", ");
-      return { reply: `${greeting}${prefix}Thanks, that's everything I need. We can come out for a ${visit}: ${list}. Which works best?`, actions, summary: `Offering ${visit} times to ${data.contact?.full_name ?? "a lead"}` };
+      return {
+        reply: `${greeting}${prefix}Thanks, that's everything I need. We can come out for a ${visit}: ${list}. Which works best?`,
+        actions,
+        summary: `Offering ${visit} times to ${data.contact?.full_name ?? "a lead"}`,
+      };
     }
   }
   return { reply: `${greeting}${prefix}Thanks! ${owner} will be in touch to set up a ${visit}.`.trim(), actions, summary: "Replied" };

@@ -70,6 +70,7 @@ export function renderAgentPrompt(ws: PromptWorkspace, agent: PromptAgent, chann
     rain_probability_pct: String(weather.rain_probability_pct ?? 60),
   };
   const role =
-    AGENT_PROMPTS[agent.key] ?? `Role: ${agent.description?.trim() || "You help the team with customer conversations."}\n\nHand anything you are unsure about to ${owner}.`;
+    AGENT_PROMPTS[agent.key] ??
+    `Role: ${agent.description?.trim() || "You help the team with customer conversations."}\n\nHand anything you are unsure about to ${owner}.`;
   return `${fill(SHARED_PREAMBLE, vars)}\n\n${fill(role, vars)}`;
 }

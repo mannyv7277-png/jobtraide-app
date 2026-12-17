@@ -177,12 +177,7 @@ export function checkMoneyEscalation(action: GuardedAction, rules: RuleSet): Esc
 // Step 5 — circuit breaker -----------------------------------------------------------------------
 export type BreakerDecision = { state: "ok" } | { state: "warn" | "pause"; ratePct: number };
 
-export function circuitBreakerDecision(
-  stats: { total: number; failed: number },
-  rules: RuleSet,
-  agent: AgentSnap | null,
-  now: Date,
-): BreakerDecision {
+export function circuitBreakerDecision(stats: { total: number; failed: number }, rules: RuleSet, agent: AgentSnap | null, now: Date): BreakerDecision {
   const cb = rules.circuit_breaker;
   if (!cb.enabled || !agent) return { state: "ok" };
   if (stats.total < cb.min_runs || stats.total === 0) return { state: "ok" };

@@ -15,7 +15,11 @@ export const handlers = {
     return textBackMissedCall(data);
   },
   async "message/inbound"(data: AppEvents["message/inbound"]) {
-    return respondToThread({ workspaceId: data.workspaceId, threadId: data.threadId, trigger: { type: "message/inbound", payload: { messageId: data.messageId } } });
+    return respondToThread({
+      workspaceId: data.workspaceId,
+      threadId: data.threadId,
+      trigger: { type: "message/inbound", payload: { messageId: data.messageId } },
+    });
   },
   async "message/queued"(data: AppEvents["message/queued"]) {
     // Inline mode can't sleep until morning; the queued-sends sweep picks it up when it's due.
@@ -28,7 +32,11 @@ export const handlers = {
   },
   async "lead/received"(data: AppEvents["lead/received"]) {
     if (!data.threadId) return null;
-    return respondToThread({ workspaceId: data.workspaceId, threadId: data.threadId, trigger: { type: "lead/received", payload: { source: data.source, enquiryId: data.enquiryId } } });
+    return respondToThread({
+      workspaceId: data.workspaceId,
+      threadId: data.threadId,
+      trigger: { type: "lead/received", payload: { source: data.source, enquiryId: data.enquiryId } },
+    });
   },
 };
 

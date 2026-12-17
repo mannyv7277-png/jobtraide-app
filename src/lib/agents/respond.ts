@@ -6,7 +6,11 @@ import { runAgentTurn, type AgentTurnResult } from "./runtime";
  * Inbound reply routing (spec 17 message.inboundReply): the thread's assigned agent answers unless a
  * person took over. Threads without an agent go to the Lead Responder.
  */
-export async function respondToThread(input: { workspaceId: string; threadId: string; trigger: { type: string; payload: Record<string, unknown> } }): Promise<AgentTurnResult | null> {
+export async function respondToThread(input: {
+  workspaceId: string;
+  threadId: string;
+  trigger: { type: string; payload: Record<string, unknown> };
+}): Promise<AgentTurnResult | null> {
   const { data: thread } = await db()
     .from("threads")
     .select("id, ai_enabled, assigned_agent_id, channel")

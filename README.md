@@ -16,6 +16,15 @@ pnpm dev                          # http://localhost:3000
 
 Demo logins are printed by the seed (`jordan@summitridge.example.com`, `alex@desertbloom.example.com`, `admin@example.com`). Try `http://summit-ridge.localhost:3000/login` to see tenant branding on the login page.
 
+## AI agents, messaging and jobs
+
+Everything runs in **mock mode** by default (`INTEGRATIONS_MODE=mock`): messages are stored and shown in the inbox but nothing leaves the app, and without `ANTHROPIC_API_KEY` a deterministic mock lead responder answers. On `/enquiries`, **Simulate a customer** fakes a missed call or an inbound text.
+
+- **Background jobs (Inngest):** with no `INNGEST_EVENT_KEY` / `INNGEST_DEV`, jobs run inline and a cron-style sweep is skipped. To run the real queue locally: `npx inngest-cli@latest dev -u http://localhost:3000/api/inngest` and set `INNGEST_DEV=1`.
+- **Twilio:** set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WEBHOOK_BASE_URL` and `INTEGRATIONS_MODE=live`, enter the business number on `/integrations`, and paste the webhook URLs shown there into the Twilio console.
+- **Website leads:** POST JSON or form data to `/api/webhooks/leads/website` with the workspace's lead key (shown on `/integrations`).
+- Every agent send or money action goes through the Supervisor guardrail (`src/lib/supervisor`).
+
 ## Checks
 
 ```bash
@@ -23,7 +32,7 @@ pnpm lint && pnpm typecheck && pnpm test
 pnpm check:rls                    # tenant isolation across every tenant table
 ```
 
-`pnpm test` also runs the RLS isolation test when `DATABASE_URL` is set. Without Docker you can test against plain Postgres: `DATABASE_URL=postgres://… pnpm db:reset:plain` (uses `supabase/local/auth_stub.sql`).
+`pnpm test` also runs the RLS isolation test when `DATABASE_URL` is set, and the Phase 2 acceptance suite (`tests/integration`) when `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` point at a Supabase stack. Without Docker you can test against plain Postgres: `DATABASE_URL=postgres://… pnpm db:reset:plain` (uses `supabase/local/auth_stub.sql`).
 
 ## Deploying to a hosted Supabase project
 

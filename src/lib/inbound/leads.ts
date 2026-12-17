@@ -8,7 +8,11 @@ import { recordInbound } from "./record";
 export const WebsiteLeadSchema = z
   .object({
     name: z.string().trim().max(120).optional(),
-    email: z.email().max(200).optional().or(z.literal("").transform(() => undefined)),
+    email: z
+      .email()
+      .max(200)
+      .optional()
+      .or(z.literal("").transform(() => undefined)),
     phone: z.string().trim().max(40).optional(),
     message: z.string().trim().max(4000).optional(),
     zip: z.string().trim().max(12).optional(),
@@ -38,8 +42,20 @@ export async function handleWebsiteLead(workspaceId: string, lead: WebsiteLead) 
   const enquiry = await ensureOpenEnquiry(workspaceId, contact.id, summary);
   const body = [lead.service && `Service: ${lead.service}`, lead.zip && `ZIP: ${lead.zip}`, lead.message].filter(Boolean).join("\n") || "Website enquiry";
   const inbound = await recordInbound({ workspaceId, contactId: contact.id, channel: "web", threadChannel: channel, body, enquiryId: enquiry.id });
-  await logActivity({ workspaceId, actorType: "contact", action: "lead.received", summary: `New website lead · ${contact.fullName ?? phone ?? lead.email}`, entityType: "enquiry", entityId: enquiry.id });
-  await logDecision({ workspaceId, kind: "routed", title: "Gave the Lead Responder a new website lead", detail: `${contact.fullName ?? phone ?? lead.email}${lead.service ? ` · ${lead.service}` : ""}` });
+  await logActivity({
+    workspaceId,
+    actorType: "contact",
+    action: "lead.received",
+    summary: `New website lead · ${contact.fullName ?? phone ?? lead.email}`,
+    entityType: "enquiry",
+    entityId: enquiry.id,
+  });
+  await logDecision({
+    workspaceId,
+    kind: "routed",
+    title: "Gave the Lead Responder a new website lead",
+    detail: `${contact.fullName ?? phone ?? lead.email}${lead.service ? ` · ${lead.service}` : ""}`,
+  });
   // The caller emits lead/received (after the HTTP response, for webhooks).
   return { workspaceId, contactId: contact.id, enquiryId: enquiry.id, threadId: inbound.threadId, source: "website" };
 }

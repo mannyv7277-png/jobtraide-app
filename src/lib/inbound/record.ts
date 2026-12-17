@@ -6,10 +6,20 @@ const STOP_WORDS = new Set(["stop", "stopall", "unsubscribe", "cancel", "end", "
 const START_WORDS = new Set(["start", "unstop", "yes"]);
 
 export function isStopKeyword(body: string) {
-  return STOP_WORDS.has(body.trim().toLowerCase().replace(/[.!]+$/, ""));
+  return STOP_WORDS.has(
+    body
+      .trim()
+      .toLowerCase()
+      .replace(/[.!]+$/, ""),
+  );
 }
 export function isStartKeyword(body: string) {
-  return START_WORDS.has(body.trim().toLowerCase().replace(/[.!]+$/, ""));
+  return START_WORDS.has(
+    body
+      .trim()
+      .toLowerCase()
+      .replace(/[.!]+$/, ""),
+  );
 }
 
 export interface InboundInput {
@@ -77,14 +87,34 @@ export async function recordInbound(input: InboundInput): Promise<InboundResult>
       .eq("contact_id", input.contactId)
       .in("status", ["queued", "pending_approval"])
       .in("channel", ["sms", "whatsapp"]);
-    await db().from("approvals").update({ status: "cancelled" }).eq("workspace_id", input.workspaceId).eq("contact_id", input.contactId).eq("status", "pending").eq("kind", "send_message");
-    await logActivity({ workspaceId: input.workspaceId, actorType: "contact", action: "contact.opted_out", summary: "Contact texted STOP and was opted out", entityType: "contact", entityId: input.contactId });
+    await db()
+      .from("approvals")
+      .update({ status: "cancelled" })
+      .eq("workspace_id", input.workspaceId)
+      .eq("contact_id", input.contactId)
+      .eq("status", "pending")
+      .eq("kind", "send_message");
+    await logActivity({
+      workspaceId: input.workspaceId,
+      actorType: "contact",
+      action: "contact.opted_out",
+      summary: "Contact texted STOP and was opted out",
+      entityType: "contact",
+      entityId: input.contactId,
+    });
   } else if (input.channel === "sms" && isStartKeyword(input.body)) {
     const { data: c } = await db().from("contacts").select("sms_opted_out_at").eq("id", input.contactId).maybeSingle();
     if (c?.sms_opted_out_at) {
       optedIn = true;
       await db().from("contacts").update({ sms_opted_out_at: null }).eq("id", input.contactId);
-      await logActivity({ workspaceId: input.workspaceId, actorType: "contact", action: "contact.opted_in", summary: "Contact texted START and was opted back in", entityType: "contact", entityId: input.contactId });
+      await logActivity({
+        workspaceId: input.workspaceId,
+        actorType: "contact",
+        action: "contact.opted_in",
+        summary: "Contact texted START and was opted back in",
+        entityType: "contact",
+        entityId: input.contactId,
+      });
     }
   }
 

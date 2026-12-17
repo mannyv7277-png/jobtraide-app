@@ -17,7 +17,14 @@ export interface HistoryMessage {
 export interface TurnData {
   thread: { id: string; channel: Channel; ai_enabled: boolean; contact_id: string; enquiry_id: string | null; assigned_agent_id: string | null } | null;
   contact: { id: string; full_name: string | null; phone: string | null; email: string | null; zip: string | null; source: string | null } | null;
-  enquiry: { id: string; qualification: Record<string, unknown>; division_key: string | null; stage_key: string | null; stage_label: string | null; in_service_area: boolean | null } | null;
+  enquiry: {
+    id: string;
+    qualification: Record<string, unknown>;
+    division_key: string | null;
+    stage_key: string | null;
+    stage_label: string | null;
+    in_service_area: boolean | null;
+  } | null;
   history: HistoryMessage[];
   stages: { key: string; label: string }[];
 }
@@ -88,7 +95,9 @@ const TRIGGER_LABEL: Record<string, string> = {
 /** CRM context appended to the system prompt. Values come from our database, not the customer. */
 export function contextBlock(ws: FullWorkspace, data: TurnData, trigger: { type: string }, now: Date): string {
   const answers = Object.fromEntries(Object.entries(data.enquiry?.qualification ?? {}).filter(([k]) => !k.startsWith("_")));
-  const questions = ws.qualification_questions.map((q) => `${q.key}${answers[q.key] !== undefined ? " (answered)" : ""}: ${(q as { prompt?: string }).prompt ?? q.label ?? q.key}`);
+  const questions = ws.qualification_questions.map(
+    (q) => `${q.key}${answers[q.key] !== undefined ? " (answered)" : ""}: ${(q as { prompt?: string }).prompt ?? q.label ?? q.key}`,
+  );
   const lines = [
     "Conversation context (from the CRM):",
     `- Now: ${formatInTimeZone(now, ws.timezone, "EEEE MMM d yyyy, h:mm a")} (${ws.timezone})`,

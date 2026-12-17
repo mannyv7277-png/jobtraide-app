@@ -53,7 +53,12 @@ function guardMeta(action: GuardedAction, ctx: GuardContext) {
   } as unknown as NonNullable<Json>;
 }
 
-async function heldMessage(action: Extract<GuardedAction, { type: "send_message" }>, ctx: GuardContext, status: "queued" | "pending_approval", extra: Record<string, unknown>) {
+async function heldMessage(
+  action: Extract<GuardedAction, { type: "send_message" }>,
+  ctx: GuardContext,
+  status: "queued" | "pending_approval",
+  extra: Record<string, unknown>,
+) {
   const threadId = action.threadId ?? (await ensureThread(ctx.workspaceId, action.contactId, action.channel, { agentId: ctx.agentId }));
   if (action.messageId) {
     await db()
@@ -121,7 +126,13 @@ export function supabaseGuardDeps(): GuardDeps {
       return data;
     },
     async agentRunStats(workspaceId, agentId, sinceIso) {
-      const base = () => db().from("workflow_runs").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("agent_id", agentId).gte("started_at", sinceIso);
+      const base = () =>
+        db()
+          .from("workflow_runs")
+          .select("id", { count: "exact", head: true })
+          .eq("workspace_id", workspaceId)
+          .eq("agent_id", agentId)
+          .gte("started_at", sinceIso);
       const [{ count: total }, { count: failed }] = await Promise.all([base().neq("status", "running"), base().eq("status", "failed")]);
       return { total: total ?? 0, failed: failed ?? 0 };
     },
@@ -152,7 +163,11 @@ export function supabaseGuardDeps(): GuardDeps {
     },
 
     async flagUnansweredThread(action, ctx, thread, reason) {
-      await db().from("threads").update({ ai_enabled: false, needs_human: true, status_label: "Needs you" }).eq("workspace_id", ctx.workspaceId).eq("id", thread.id);
+      await db()
+        .from("threads")
+        .update({ ai_enabled: false, needs_human: true, status_label: "Needs you" })
+        .eq("workspace_id", ctx.workspaceId)
+        .eq("id", thread.id);
       const name = await contactName(ctx.workspaceId, thread.contact_id);
       const title = "Lead not responding — try a call";
       const { data: open } = await db()
@@ -164,24 +179,37 @@ export function supabaseGuardDeps(): GuardDeps {
         .in("status", ["open", "in_progress"])
         .limit(1);
       if (!open?.length) {
-        await db().from("tasks").insert({
-          workspace_id: ctx.workspaceId,
-          title,
-          description: `${name}: ${reason}.`,
-          priority: "high",
-          contact_id: thread.contact_id,
-          created_by_agent_id: ctx.agentId ?? null,
-        });
+        await db()
+          .from("tasks")
+          .insert({
+            workspace_id: ctx.workspaceId,
+            title,
+            description: `${name}: ${reason}.`,
+            priority: "high",
+            contact_id: thread.contact_id,
+            created_by_agent_id: ctx.agentId ?? null,
+          });
       }
       await notify(ctx.workspaceId, `${name} isn't replying`, "The AI stopped messaging and flagged it for a call.", `/enquiries?t=${thread.id}`);
-      await logDecision({ workspaceId: ctx.workspaceId, agentId: ctx.agentId, kind: "flagged", title: `Paused the AI for ${name}`, detail: reason, entityType: "thread", entityId: thread.id });
+      await logDecision({
+        workspaceId: ctx.workspaceId,
+        agentId: ctx.agentId,
+        kind: "flagged",
+        title: `Paused the AI for ${name}`,
+        detail: reason,
+        entityType: "thread",
+        entityId: thread.id,
+      });
     },
 
     async queueMessage(action, ctx, sendAt) {
       if (action.type !== "send_message") return undefined;
       const { messageId, threadId } = await heldMessage(action, ctx, "queued", { scheduled_for: sendAt.toISOString() });
       const queued = { ...action, messageId, threadId };
-      await db().from("messages").update({ provider_meta: guardMeta(queued, ctx) }).eq("id", messageId);
+      await db()
+        .from("messages")
+        .update({ provider_meta: guardMeta(queued, ctx) })
+        .eq("id", messageId);
       const who = await agentName(ctx.workspaceId, ctx.agentId);
       await logActivity({
         workspaceId: ctx.workspaceId,
@@ -241,7 +269,15 @@ export function supabaseGuardDeps(): GuardDeps {
       }
 
       const who = await agentName(ctx.workspaceId, ctx.agentId);
-      await logDecision({ workspaceId: ctx.workspaceId, agentId: ctx.agentId, kind: "approval_created", title: `${who} asked for your OK`, detail: copy.title, entityType: "approval", entityId: approvalId });
+      await logDecision({
+        workspaceId: ctx.workspaceId,
+        agentId: ctx.agentId,
+        kind: "approval_created",
+        title: `${who} asked for your OK`,
+        detail: copy.title,
+        entityType: "approval",
+        entityId: approvalId,
+      });
       await notify(ctx.workspaceId, copy.title, copy.summary, "/supervisor");
       if (ctx.agentId) await db().from("agents").update({ status: "needs_you" }).eq("id", ctx.agentId);
       return approvalId;
@@ -250,13 +286,25 @@ export function supabaseGuardDeps(): GuardDeps {
     async warnBreaker(ctx, agent, ratePct) {
       await db().from("agents").update({ breaker_warned_at: new Date().toISOString() }).eq("id", agent.id);
       await notify(ctx.workspaceId, `${agent.name} is making errors`, `${ratePct}% of its runs failed. It will pause if this continues.`, "/supervisor");
-      await logDecision({ workspaceId: ctx.workspaceId, agentId: agent.id, kind: "flagged", title: `${agent.name} errors passed the limit`, detail: `${ratePct}% of runs failed · first warning` });
+      await logDecision({
+        workspaceId: ctx.workspaceId,
+        agentId: agent.id,
+        kind: "flagged",
+        title: `${agent.name} errors passed the limit`,
+        detail: `${ratePct}% of runs failed · first warning`,
+      });
     },
 
     async pauseAgentForBreaker(ctx, agent, ratePct) {
       await db().from("agents").update({ paused_at: new Date().toISOString(), paused_reason: "circuit_breaker", status: "paused" }).eq("id", agent.id);
       await notify(ctx.workspaceId, `${agent.name} was paused`, `Errors stayed above the limit (${ratePct}%).`, "/supervisor");
-      await logDecision({ workspaceId: ctx.workspaceId, agentId: agent.id, kind: "paused_agent", title: `Paused ${agent.name}`, detail: `Errors at ${ratePct}% after a warning` });
+      await logDecision({
+        workspaceId: ctx.workspaceId,
+        agentId: agent.id,
+        kind: "paused_agent",
+        title: `Paused ${agent.name}`,
+        detail: `Errors at ${ratePct}% after a warning`,
+      });
     },
 
     execute: executeAction,

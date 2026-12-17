@@ -38,7 +38,13 @@ export async function createTestWorkspace(opts: { mode?: "autopilot" | "ask_befo
   await db.from("supervisor_rules").update({ enabled: false }).eq("workspace_id", ws.id).eq("key", "quiet_hours");
   const { data: agents } = await db.from("agents").select("id, key").eq("workspace_id", ws.id);
   const agentId = (key: string) => agents!.find((a) => a.key === key)!.id;
-  return { id: ws.id, slug, number: (ws.integrations as { twilio: { phone_number: string } }).twilio.phone_number, leadKey: (ws.settings as { website_lead_key: string }).website_lead_key, agentId };
+  return {
+    id: ws.id,
+    slug,
+    number: (ws.integrations as { twilio: { phone_number: string } }).twilio.phone_number,
+    leadKey: (ws.settings as { website_lead_key: string }).website_lead_key,
+    agentId,
+  };
 }
 
 export async function deleteTestWorkspace(id: string) {

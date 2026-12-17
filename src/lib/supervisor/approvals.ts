@@ -16,16 +16,16 @@ export interface DecideInput {
 }
 
 export type DecideResult =
-  | { ok: true; status: "approved"; execution: GuardResult | null }
-  | { ok: true; status: "declined" }
-  | { ok: false; error: string; status?: string };
+  { ok: true; status: "approved"; execution: GuardResult | null } | { ok: true; status: "declined" } | { ok: false; error: string; status?: string };
 
 /**
  * Spec 13.4. Approving flips pending → approved atomically (`where status = 'pending'`), so two clicks
  * or two tabs can never both win. Execution itself claims the approval again (executed_at) inside the
  * guard, so a retried job can't run it twice either.
  */
-export async function decideApproval(input: DecideInput): Promise<{ ok: true; status: "approved" | "declined" } | { ok: false; error: string; status?: string }> {
+export async function decideApproval(
+  input: DecideInput,
+): Promise<{ ok: true; status: "approved" | "declined" } | { ok: false; error: string; status?: string }> {
   const now = new Date().toISOString();
   const status = input.decision === "approve" ? "approved" : "declined";
   const { data, error } = await db()
@@ -56,7 +56,12 @@ export async function decideApproval(input: DecideInput): Promise<{ ok: true; st
   }
 
   if (input.decision === "decline") {
-    await db().from("messages").update({ status: "cancelled" }).eq("workspace_id", input.workspaceId).eq("approval_id", input.approvalId).in("status", ["pending_approval", "queued"]);
+    await db()
+      .from("messages")
+      .update({ status: "cancelled" })
+      .eq("workspace_id", input.workspaceId)
+      .eq("approval_id", input.approvalId)
+      .in("status", ["pending_approval", "queued"]);
     if (data.requested_by_agent_id) await db().from("agents").update({ status: "working" }).eq("id", data.requested_by_agent_id).eq("status", "needs_you");
   }
 
@@ -105,7 +110,10 @@ export async function executeApproval(workspaceId: string, approvalId: string): 
   if (result.outcome === "executed") {
     if (payload.follow_up_message) {
       const f = payload.follow_up_message;
-      await executeGuardedAction({ type: "send_message", channel: f.channel, contactId: f.contactId, threadId: f.threadId, body: f.body }, { ...ctx, approvedFollowUp: true });
+      await executeGuardedAction(
+        { type: "send_message", channel: f.channel, contactId: f.contactId, threadId: f.threadId, body: f.body },
+        { ...ctx, approvedFollowUp: true },
+      );
     }
     await db().from("approvals").update({ execution_error: null }).eq("id", approvalId);
     if (a.requested_by_agent_id) await db().from("agents").update({ status: "working" }).eq("id", a.requested_by_agent_id).eq("status", "needs_you");
@@ -119,9 +127,19 @@ export async function executeApproval(workspaceId: string, approvalId: string): 
 
 /** Daily job: pending approvals past expires_at become expired; their held messages are cancelled. */
 export async function expireApprovals(now = new Date()): Promise<number> {
-  const { data } = await db().from("approvals").update({ status: "expired" }).eq("status", "pending").lt("expires_at", now.toISOString()).select("id, workspace_id");
+  const { data } = await db()
+    .from("approvals")
+    .update({ status: "expired" })
+    .eq("status", "pending")
+    .lt("expires_at", now.toISOString())
+    .select("id, workspace_id");
   for (const a of data ?? []) {
-    await db().from("messages").update({ status: "cancelled", error: "Approval expired" }).eq("workspace_id", a.workspace_id).eq("approval_id", a.id).eq("status", "pending_approval");
+    await db()
+      .from("messages")
+      .update({ status: "cancelled", error: "Approval expired" })
+      .eq("workspace_id", a.workspace_id)
+      .eq("approval_id", a.id)
+      .eq("status", "pending_approval");
   }
   return data?.length ?? 0;
 }

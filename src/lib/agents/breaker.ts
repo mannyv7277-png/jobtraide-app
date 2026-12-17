@@ -8,7 +8,11 @@ import { db, logDecision, notify } from "@/lib/supervisor/store";
  * failing agent is warned / paused even between actions.
  */
 export async function sweepCircuitBreakers(now = new Date()): Promise<{ warned: number; paused: number }> {
-  const { data: agents } = await db().from("agents").select("id, workspace_id, key, name, enabled, paused_at, max_unanswered_messages, working_hours, breaker_warned_at").is("paused_at", null).eq("enabled", true);
+  const { data: agents } = await db()
+    .from("agents")
+    .select("id, workspace_id, key, name, enabled, paused_at, max_unanswered_messages, working_hours, breaker_warned_at")
+    .is("paused_at", null)
+    .eq("enabled", true);
   let warned = 0;
   let paused = 0;
   const rulesByWs = new Map<string, ReturnType<typeof parseRules>>();
@@ -27,12 +31,24 @@ export async function sweepCircuitBreakers(now = new Date()): Promise<{ warned: 
       warned++;
       await db().from("agents").update({ breaker_warned_at: now.toISOString() }).eq("id", a.id);
       await notify(a.workspace_id, `${a.name} is making errors`, `${d.ratePct}% of its runs failed. It will pause if this continues.`, "/supervisor");
-      await logDecision({ workspaceId: a.workspace_id, agentId: a.id, kind: "flagged", title: `${a.name} errors passed the limit`, detail: `${d.ratePct}% of runs failed · first warning` });
+      await logDecision({
+        workspaceId: a.workspace_id,
+        agentId: a.id,
+        kind: "flagged",
+        title: `${a.name} errors passed the limit`,
+        detail: `${d.ratePct}% of runs failed · first warning`,
+      });
     } else if (d.state === "pause") {
       paused++;
       await db().from("agents").update({ paused_at: now.toISOString(), paused_reason: "circuit_breaker", status: "paused" }).eq("id", a.id);
       await notify(a.workspace_id, `${a.name} was paused`, `Errors stayed above the limit (${d.ratePct}%).`, "/supervisor");
-      await logDecision({ workspaceId: a.workspace_id, agentId: a.id, kind: "paused_agent", title: `Paused ${a.name}`, detail: `Errors at ${d.ratePct}% after a warning` });
+      await logDecision({
+        workspaceId: a.workspace_id,
+        agentId: a.id,
+        kind: "paused_agent",
+        title: `Paused ${a.name}`,
+        detail: `Errors at ${d.ratePct}% after a warning`,
+      });
     }
   }
   return { warned, paused };

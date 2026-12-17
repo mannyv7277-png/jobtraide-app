@@ -22,15 +22,32 @@ export async function findOrCreateContact(input: ContactInput): Promise<{ id: st
 
   let found: { id: string; full_name: string | null } | null = null;
   if (phone) {
-    const { data } = await db().from("contacts").select("id, full_name").eq("workspace_id", input.workspaceId).eq("phone", phone).order("created_at").limit(1).maybeSingle();
+    const { data } = await db()
+      .from("contacts")
+      .select("id, full_name")
+      .eq("workspace_id", input.workspaceId)
+      .eq("phone", phone)
+      .order("created_at")
+      .limit(1)
+      .maybeSingle();
     found = data;
   }
   if (!found && email) {
-    const { data } = await db().from("contacts").select("id, full_name").eq("workspace_id", input.workspaceId).ilike("email", email).order("created_at").limit(1).maybeSingle();
+    const { data } = await db()
+      .from("contacts")
+      .select("id, full_name")
+      .eq("workspace_id", input.workspaceId)
+      .ilike("email", email)
+      .order("created_at")
+      .limit(1)
+      .maybeSingle();
     found = data;
   }
   if (found) {
-    const patch: { last_inbound_at: string; last_activity_at: string; full_name?: string; sms_consent?: boolean } = { last_inbound_at: now, last_activity_at: now };
+    const patch: { last_inbound_at: string; last_activity_at: string; full_name?: string; sms_consent?: boolean } = {
+      last_inbound_at: now,
+      last_activity_at: now,
+    };
     if (!found.full_name && input.fullName) patch.full_name = input.fullName;
     if (input.smsConsent) patch.sms_consent = true;
     await db().from("contacts").update(patch).eq("id", found.id);
