@@ -14,6 +14,7 @@
  * Re-running is safe: demo workspaces (by slug) and demo users (@example.com) are replaced.
  */
 import { createClient } from "@supabase/supabase-js";
+import { fromZonedTime } from "date-fns-tz";
 import { Client } from "pg";
 import { buildProvisioningCatalog } from "../src/lib/provisioning";
 import { getTradePreset } from "../src/config/trade-presets";
@@ -180,6 +181,7 @@ interface TenantSpec {
   owner: { first: string; last: string };
   branding: Record<string, unknown>;
   serviceArea: Record<string, unknown>;
+  twilioNumber: string;
   staff: { first: string; last: string; role: "admin" | "office" | "field" | "viewer"; title: string }[];
   crews: { name: string; members: string[] }[];
   scale: number; // 1 = full reference volume
@@ -217,6 +219,7 @@ const SUMMIT: TenantSpec = {
     show_powered_by: true,
   },
   serviceArea: { center_zip: "94110", radius_miles: 35, zip_allowlist: [], states: ["CA"] },
+  twilioNumber: "+14155550100",
   staff: [
     { first: "Priya", last: "Nair", role: "admin", title: "Office manager" },
     { first: "Sam", last: "Whitaker", role: "office", title: "Estimator" },
@@ -279,6 +282,7 @@ const DESERT: TenantSpec = {
     show_powered_by: true,
   },
   serviceArea: { center_zip: "85251", radius_miles: 30, zip_allowlist: [], states: ["AZ"] },
+  twilioNumber: "+14805550100",
   staff: [
     { first: "Bianca", last: "Ruiz", role: "admin", title: "Office manager" },
     { first: "Theo", last: "Marsh", role: "field", title: "Crew lead" },
@@ -319,6 +323,8 @@ async function seedTenant(db: Db, spec: TenantSpec, adminUserId: string) {
     seat_limit: 20,
     is_demo: true,
     settings: { google_review_url: `https://g.page/r/${spec.slug}/review` },
+    // Demo numbers (555 range). Inbound Twilio webhooks find the workspace by the number called.
+    integrations: { twilio: { phone_number: spec.twilioNumber, whatsapp_sender: spec.twilioNumber } },
   });
 
   // provision_workspace: stages, agents, rules, automations, divisions, terminology
@@ -523,7 +529,7 @@ async function seedTenant(db: Db, spec: TenantSpec, adminUserId: string) {
       workspace_id: wsId,
       contact_id: e.contactId,
       from_number: phoneFor(1),
-      to_number: "+14155550100",
+      to_number: spec.twilioNumber,
       status: "no-answer",
       missed: true,
       text_back_sent_at: new Date(e.createdAt.getTime() + randInt(4, 9) * 1000),
@@ -584,6 +590,7 @@ async function seedTenant(db: Db, spec: TenantSpec, adminUserId: string) {
       ],
     },
   ];
+  const threadIds: string[] = [];
   for (const [i, c] of convo.entries()) {
     const e = enquiryRows[i]!;
     const lastAt = new Date(now.getTime() - (i * 47 + 5) * 60_000);
@@ -600,6 +607,7 @@ async function seedTenant(db: Db, spec: TenantSpec, adminUserId: string) {
       ai_enabled: !c.lines.some((l) => l[0] === "human"),
       takeover_by_user_id: c.lines.some((l) => l[0] === "human") ? ownerId : null,
     });
+    threadIds.push(threadId);
     for (const [j, [who, body]] of c.lines.entries()) {
       const at = new Date(lastAt.getTime() - (c.lines.length - j) * 4 * 60_000);
       await insert(db, "messages", {
@@ -776,6 +784,9 @@ async function seedTenant(db: Db, spec: TenantSpec, adminUserId: string) {
   if (spec.approvals) {
     const money = (c: number) => `USD ${(c / 100).toLocaleString("en-US")}`;
     const priceContact = enquiryRows[4]!;
+    const priceFirst = priceContact.name.split(" ")[0];
+    const clientFirst = firstJob.client.replace(/^The /, "").split(/[ &]/)[0];
+    // Approval payloads use the spec 13.4 format: { action, follow_up_message }.
     await insert(db, "approvals", {
       workspace_id: wsId,
       kind: "late_fee",
@@ -786,22 +797,70 @@ async function seedTenant(db: Db, spec: TenantSpec, adminUserId: string) {
       contact_id: suttonQuoteContact,
       invoice_id: suttonInvoiceId,
       job_id: jobIds[firstJob.title],
-      action_payload: { type: "apply_late_fee", invoiceId: suttonInvoiceId, feePct: 2 },
+      action_payload: {
+        action: { type: "apply_late_fee", invoiceId: suttonInvoiceId, feePct: 2 },
+        follow_up_message: {
+          channel: "sms",
+          contactId: suttonQuoteContact,
+          body: `Hi ${clientFirst}, a quick note from ${spec.name}: Stage 3 is now 7 days overdue, so a 2% late fee has been added per the contract. Reply here if you have any questions.`,
+        },
+      },
+      draft_body: `Hi ${clientFirst}, a quick note from ${spec.name}: Stage 3 is now 7 days overdue, so a 2% late fee has been added per the contract. Reply here if you have any questions.`,
+      expires_at: new Date(now.getTime() + 7 * DAY),
       created_at: new Date(now.getTime() - 25 * 60_000),
     });
+    const discountQuote = await insert(db, "quotes", {
+      workspace_id: wsId,
+      number: `${qWord}-${qn++}`,
+      contact_id: priceContact.contactId,
+      enquiry_id: priceContact.id,
+      status: "sent",
+      subtotal_cents: 4_200_000,
+      total_cents: 4_200_000,
+      cost_cents: 3_780_000,
+      margin_pct: 10,
+      line_items: [{ description: "Labor and materials", qty: 1, unit: "lot", unit_price_cents: 4_200_000, total_cents: 4_200_000 }],
+      prepared_by_user_id: reviewerId,
+      sent_at: daysAgo(5),
+      created_at: daysAgo(6),
+    });
+    const discountBody = `Good news ${priceFirst}, we can take 5% off if you'd like to go ahead this month.`;
     await insert(db, "approvals", {
       workspace_id: wsId,
       kind: "discount",
-      title: `Offer ${spec.slug === "summit-ridge" ? "Owen Price" : priceContact.name} a 5% saving?`,
+      title: `Offer ${priceContact.name} a 5% saving?`,
       summary: "They have a cheaper quote. Your margin would drop from 10% to 5%.",
       requested_by_agent_id: agentId("sequence"),
       rule_key: "ask_discount_late_fee",
       contact_id: priceContact.contactId,
-      action_payload: { type: "apply_discount", quoteId: null, discountPct: 5 },
-      draft_body: "Good news, we can take 5% off if you'd like to go ahead this month.",
+      enquiry_id: priceContact.id,
+      quote_id: discountQuote,
+      action_payload: {
+        action: { type: "apply_discount", quoteId: discountQuote, discountPct: 5 },
+        follow_up_message: { channel: "sms", contactId: priceContact.contactId, body: discountBody },
+      },
+      draft_body: discountBody,
+      expires_at: new Date(now.getTime() + 7 * DAY),
       created_at: new Date(now.getTime() - 70 * 60_000),
     });
     const outdoorJob = spec.jobsInProgress.find((j) => j.outdoor) ?? firstJob;
+    // The weather reschedule needs a real appointment: tomorrow 7 AM local, crew day on the outdoor job.
+    const tomorrow = localDate(tz, 1);
+    const apptStart = fromZonedTime(`${tomorrow}T07:00:00`, tz);
+    const appointmentId = await insert(db, "appointments", {
+      workspace_id: wsId,
+      contact_id: contactIds[outdoorJob.client],
+      job_id: jobIds[outdoorJob.title],
+      kind: "job_day",
+      title: spec.slug === "summit-ridge" ? "Riverside concrete pour" : outdoorJob.title,
+      starts_at: apptStart,
+      ends_at: new Date(apptStart.getTime() + 8 * 3600_000),
+      assigned_field_member_id: fieldIds[0] ?? null,
+      booked_by_agent_id: agentId("scheduler"),
+    });
+    let monday = 1;
+    while (new Date(`${localDate(tz, monday)}T12:00:00Z`).getUTCDay() !== 1) monday++;
+    const newStart = fromZonedTime(`${localDate(tz, monday)}T07:00:00`, tz);
     await insert(db, "approvals", {
       workspace_id: wsId,
       kind: "reschedule",
@@ -809,10 +868,49 @@ async function seedTenant(db: Db, spec: TenantSpec, adminUserId: string) {
       summary: "Forecast shows 85% rain. Crew and client would be told once you approve.",
       requested_by_agent_id: agentId("scheduler"),
       rule_key: "weather",
+      contact_id: contactIds[outdoorJob.client] ?? null,
       job_id: jobIds[outdoorJob.title],
-      action_payload: { type: "reschedule_appointment", jobId: jobIds[outdoorJob.title], reason: "85% rain forecast" },
+      action_payload: {
+        action: { type: "reschedule_appointment", appointmentId, newStartsAt: newStart.toISOString(), reason: "85% rain forecast" },
+        follow_up_message: null,
+      },
+      expires_at: new Date(now.getTime() + 7 * DAY),
       created_at: new Date(now.getTime() - 3 * 3600_000),
     });
+
+    // Ask-first tenants also show an AI reply waiting for an OK in the inbox (spec 9.7).
+    if (spec.mode === "ask_before_sending") {
+      const e = enquiryRows[1]!;
+      const body = `Happy to help with pricing, ${e.name.split(" ")[0]}! It depends on the ${preset.terminology.site_visit.toLowerCase()}, so we'd want to take a look first. What's the ZIP code of the property?`;
+      const approvalId = await insert(db, "approvals", {
+        workspace_id: wsId,
+        kind: "send_message",
+        title: `Send this text to ${e.name}?`,
+        summary: "Ask before sending is on",
+        requested_by_agent_id: agentId("lead_responder"),
+        rule_key: "ask_before_sending",
+        contact_id: e.contactId,
+        thread_id: threadIds[1],
+        enquiry_id: e.id,
+        action_payload: { action: { type: "send_message", channel: "sms", contactId: e.contactId, threadId: threadIds[1], body }, follow_up_message: null },
+        draft_body: body,
+        expires_at: new Date(now.getTime() + 7 * DAY),
+        created_at: new Date(now.getTime() - 4 * 60_000),
+      });
+      const messageId = await insert(db, "messages", {
+        workspace_id: wsId,
+        thread_id: threadIds[1],
+        contact_id: e.contactId,
+        direction: "outbound",
+        channel: "sms",
+        status: "pending_approval",
+        body,
+        sent_by_agent_id: agentId("lead_responder"),
+        approval_id: approvalId,
+        created_at: new Date(now.getTime() - 4 * 60_000),
+      });
+      await db.query(`update approvals set action_payload = jsonb_set(action_payload, '{action,messageId}', to_jsonb($2::text)) where id = $1`, [approvalId, messageId]);
+    }
   }
 
   // Supervisor decisions + activity feed -----------------------------------------------------------
