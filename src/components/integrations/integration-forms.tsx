@@ -3,7 +3,11 @@ import { Check, Copy, RefreshCw } from "lucide-react";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import {
+  connectQuickBooksDemoAction,
   disconnectGoogleCalendar,
+  disconnectQuickBooksAction,
+  syncQuickBooksAction,
+  updateStripeAccount,
   rotateGoogleLeadsKey,
   rotateLeadKey,
   updateEmail,
@@ -192,5 +196,88 @@ export function DisconnectGoogle({ disabled }: { disabled: boolean }) {
     >
       Disconnect
     </Button>
+  );
+}
+
+export function StripeAccountForm({ accountId, disabled }: { accountId: string; disabled: boolean }) {
+  const [state, action, pending] = useActionState(updateStripeAccount, undefined);
+  useSavedToast(state);
+  return (
+    <form action={action} className="flex items-end gap-2">
+      <fieldset disabled={disabled} className="flex flex-1 items-end gap-2">
+        <div className="flex-1">
+          <Field label="Your Stripe account ID (optional, Stripe Connect)" htmlFor="account_id">
+            <Input id="account_id" name="account_id" defaultValue={accountId} placeholder="acct_…" />
+          </Field>
+        </div>
+        <Button type="submit" variant="outline" size="sm" disabled={pending}>
+          {pending ? "Saving…" : "Save"}
+        </Button>
+      </fieldset>
+    </form>
+  );
+}
+
+export function QuickBooksActions({ connected, live, disabled }: { connected: boolean; live: boolean; disabled: boolean }) {
+  const [pending, start] = useTransition();
+  if (!connected)
+    return live ? (
+      <a
+        href="/api/integrations/quickbooks/start"
+        aria-disabled={disabled}
+        className={`inline-flex h-8 items-center rounded-xl bg-brand-primary px-3 text-sm font-medium text-brand-primary-foreground hover:opacity-90 ${disabled ? "pointer-events-none opacity-50" : ""}`}
+      >
+        Connect QuickBooks
+      </a>
+    ) : (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={disabled || pending}
+        onClick={() =>
+          start(async () => {
+            const r = await connectQuickBooksDemoAction();
+            if (r?.error) toast.error(r.error);
+            else toast.success("QuickBooks connected (demo)");
+          })
+        }
+      >
+        Connect (demo)
+      </Button>
+    );
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button
+        type="button"
+        size="sm"
+        disabled={disabled || pending}
+        onClick={() =>
+          start(async () => {
+            const r = await syncQuickBooksAction();
+            if (r?.error) toast.error(r.error);
+            else toast.success(`Synced ${r?.invoices ?? 0} invoices and ${r?.payments ?? 0} payments`);
+          })
+        }
+      >
+        <RefreshCw /> {pending ? "Syncing…" : "Sync now"}
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={disabled || pending}
+        onClick={() =>
+          start(async () => {
+            if (!window.confirm("Disconnect QuickBooks? Invoices and payments will stop syncing.")) return;
+            const r = await disconnectQuickBooksAction();
+            if (r?.error) toast.error(r.error);
+            else toast.success("QuickBooks disconnected");
+          })
+        }
+      >
+        Disconnect
+      </Button>
+    </div>
   );
 }

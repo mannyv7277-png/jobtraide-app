@@ -1330,6 +1330,7 @@ export type Database = {
           paid_at: string | null;
           paid_cents: number;
           payment_link_url: string | null;
+          public_token: string | null;
           quote_id: string | null;
           receipt_sent_at: string | null;
           reminder_count: number;
@@ -1354,6 +1355,7 @@ export type Database = {
           paid_at?: string | null;
           paid_cents?: number;
           payment_link_url?: string | null;
+          public_token?: string | null;
           quote_id?: string | null;
           receipt_sent_at?: string | null;
           reminder_count?: number;
@@ -1377,6 +1379,7 @@ export type Database = {
           paid_at?: string | null;
           paid_cents?: number;
           payment_link_url?: string | null;
+          public_token?: string | null;
           quote_id?: string | null;
           receipt_sent_at?: string | null;
           reminder_count?: number;
@@ -2087,10 +2090,12 @@ export type Database = {
       };
       quotes: {
         Row: {
+          accepted_name: string | null;
           contact_id: string;
           cost_cents: number | null;
           created_at: string;
           decided_at: string | null;
+          decline_reason: string | null;
           discount_cents: number;
           enquiry_id: string | null;
           follow_up_step: number;
@@ -2116,10 +2121,12 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          accepted_name?: string | null;
           contact_id: string;
           cost_cents?: number | null;
           created_at?: string;
           decided_at?: string | null;
+          decline_reason?: string | null;
           discount_cents?: number;
           enquiry_id?: string | null;
           follow_up_step?: number;
@@ -2144,10 +2151,12 @@ export type Database = {
           workspace_id: string;
         };
         Update: {
+          accepted_name?: string | null;
           contact_id?: string;
           cost_cents?: number | null;
           created_at?: string;
           decided_at?: string | null;
+          decline_reason?: string | null;
           discount_cents?: number;
           enquiry_id?: string | null;
           follow_up_step?: number;
@@ -3905,6 +3914,16 @@ export type Database = {
       };
     };
     Functions: {
+      ai_usage_by_workspace: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          calls: number;
+          cost_usd_micros: number;
+          input_tokens: number;
+          output_tokens: number;
+          workspace_id: string;
+        }[];
+      };
       get_overview_kpis: {
         Args: { p_division?: string; p_workspace_id: string };
         Returns: Json;
@@ -3929,6 +3948,17 @@ export type Database = {
       record_inbound: {
         Args: { p_preview: string; p_thread: string };
         Returns: undefined;
+      };
+      record_invoice_payment: {
+        Args: {
+          p_amount_cents: number;
+          p_external_id: string;
+          p_invoice_id: string;
+          p_method: string;
+          p_received_at?: string;
+          p_workspace_id: string;
+        };
+        Returns: string;
       };
       record_outbound: {
         Args: { p_count: boolean; p_preview: string; p_thread: string };

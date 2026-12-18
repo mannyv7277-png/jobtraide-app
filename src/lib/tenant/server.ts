@@ -11,7 +11,7 @@ import type { Branding, MemberRole, WorkspaceContext } from "./types";
 export const ACTIVE_WORKSPACE_COOKIE = "active_workspace_id";
 
 const WORKSPACE_COLUMNS =
-  "id, slug, name, branding, trade_preset, divisions, terminology, qualification_questions, currency, locale, timezone, supervisor_mode, owner_display_name, plan_name, seat_limit" as const;
+  "id, slug, custom_domain, name, branding, trade_preset, divisions, terminology, qualification_questions, currency, locale, timezone, supervisor_mode, owner_display_name, plan_name, seat_limit" as const;
 
 export interface Membership {
   workspace_id: string;

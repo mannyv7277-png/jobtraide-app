@@ -39,6 +39,7 @@ export interface Branding {
 export interface WorkspaceContext {
   id: string;
   slug: string;
+  custom_domain?: string | null;
   name: string;
   branding: Branding;
   trade_preset: string;

@@ -23,8 +23,8 @@ export function resolveTenantHint(hostHeader: string | null | undefined, platfor
     const sub = host.slice(0, -".localhost".length);
     return /^[a-z0-9-]{3,40}$/.test(sub) ? { kind: "subdomain", slug: sub } : { kind: "none" };
   }
-  // Vercel preview URLs etc. are not tenant domains
-  if (host.endsWith(".vercel.app")) return { kind: "none" };
+  // Hosting preview URLs (Cloudflare workers.dev, Vercel) are not tenant domains
+  if (host.endsWith(".workers.dev") || host.endsWith(".vercel.app")) return { kind: "none" };
   return { kind: "custom_domain", host };
 }
 

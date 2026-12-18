@@ -45,8 +45,17 @@ Not yet: real Twilio / Resend / Anthropic traffic (needs keys, see .env.example)
 - [x] Google Calendar OAuth (busy times + event sync), OpenWeatherMap (mock forecast without a key), inbound supplier email parsing, Meta and Google lead webhooks
 - [x] Live notifications bell
 - [x] Acceptance tests: `tests/integration/phase3-acceptance.test.ts` (seed workflow dry + live run, toggle gating, 6 AM weather, supplier 5% flag, Build with AI)
-- Waiting on owner approval for Phase 4
+- [x] Merged as PR #3
 
 ## Phase 4 — Money, reports, polish, launch readiness
 
-- [ ] Not started
+- [x] Stripe payment links (client portal page per invoice, fresh Checkout Session per payment) and signed webhook; idempotent `record_invoice_payment`; receipt automation fires on payment
+- [x] QuickBooks Online OAuth and one-way sync of invoices and payments (demo connect in mock mode)
+- [x] Reports page (`/reports`): leads by source, conversion to site visit, quote win rate, revenue by division, automation ROI, AI usage/cost; CSV export
+- [x] Client portal: quote view + accept (typed name) / decline, invoice view + pay, tenant branding
+- [x] Settings → Domains: custom app address with DNS (CNAME) check, email sending domain (Resend) records and verification
+- [x] Platform admin → AI usage: cost, calls and tokens per workspace per month
+- [x] Error monitoring (`instrumentation.ts`, error boundaries, optional alert webhook), security headers, loading skeleton, skip link
+- [x] `docs/DEPLOYMENT.md` and `docs/ONBOARDING.md`
+- [x] Acceptance tests: `tests/integration/phase4-acceptance.test.ts` (Stripe test-mode payment → paid + receipt automation, retries, partial payments, portal accept, QuickBooks ids, reports vs database totals)
+- [ ] Production deploy with two tenants on separate subdomains/custom domains: hosted Supabase project `jobtraide` is created and migrated; Cloudflare Workers setup is in the repo; waiting on the owner's Cloudflare account steps (docs/DEPLOYMENT.md §2) and the first deploy

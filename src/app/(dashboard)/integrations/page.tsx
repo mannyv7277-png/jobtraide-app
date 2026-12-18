@@ -1,10 +1,22 @@
 import { headers } from "next/headers";
-import { CopyField, DisconnectGoogle, EmailForm, MetaPageForm, RotateLeadKey, TwilioForm, WeatherForm } from "@/components/integrations/integration-forms";
+import {
+  CopyField,
+  DisconnectGoogle,
+  EmailForm,
+  MetaPageForm,
+  QuickBooksActions,
+  RotateLeadKey,
+  StripeAccountForm,
+  TwilioForm,
+  WeatherForm,
+} from "@/components/integrations/integration-forms";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { integrationsMode } from "@/lib/channels";
 import { googleConfigured } from "@/lib/integrations/google-calendar";
+import { qboConfig, qboConfigured, qboConnected } from "@/lib/integrations/quickbooks";
+import { formatDateTime } from "@/lib/tenant/format";
 import { createClient } from "@/lib/supabase/server";
 import { canManage, requireWorkspace } from "@/lib/tenant/server";
 
@@ -25,8 +37,8 @@ async function baseUrl() {
 }
 
 /** Spec Screen list: provider cards with status, numbers, and webhook URLs to copy. */
-export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
-  const { google: googleResult } = await searchParams;
+export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ google?: string; quickbooks?: string }> }) {
+  const { google: googleResult, quickbooks: qboResult } = await searchParams;
   const { workspace, role } = await requireWorkspace();
   const supabase = await createClient();
   const { data } = await supabase.from("workspaces").select("integrations, settings, weather, slug").eq("id", workspace.id).single();
@@ -34,6 +46,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
     twilio?: Record<string, string | null>;
     google_calendar?: { refresh_token_encrypted?: string; connected_email?: string | null };
     meta?: { page_id?: string | null };
+    stripe?: { account_id?: string | null };
   };
   const settings = (data?.settings ?? {}) as { email?: Record<string, string | null>; website_lead_key?: string; google_leads_key?: string };
   const weather = (data?.weather ?? {}) as { lat?: number | null; lon?: number | null; location_label?: string | null; rules?: Record<string, number> };
@@ -65,6 +78,14 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
   const ruleText = Object.entries(weather.rules ?? {})
     .filter(([k, v]) => RULE_LABEL[k] && v != null)
     .map(([k, v]) => RULE_LABEL[k]!.replace("{v}", String(v)));
+  const qbo = qboConfig({ integrations: (data?.integrations ?? {}) as Record<string, unknown> });
+  const qboState = qboConnected(qbo);
+  const qboNotice: Record<string, string> = {
+    connected: "QuickBooks connected.",
+    not_configured: "QuickBooks sign-in isn't set up on this server yet (QBO_CLIENT_ID, QBO_CLIENT_SECRET, QBO_REDIRECT_URI).",
+    invalid: "That QuickBooks sign-in link expired. Try again.",
+    error: "QuickBooks didn't finish connecting. Try again.",
+  };
   const googleNotice: Record<string, string> = {
     connected: "Google Calendar connected.",
     not_configured: "Google sign-in isn't set up on this server yet (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI).",
@@ -218,6 +239,43 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
             <RotateLeadKey disabled={disabled} kind="google" />
           </div>
         </div>
+      </Card>
+
+      <Card className="space-y-4">
+        <CardHeader className="mb-0">
+          <div>
+            <CardTitle>Card payments (Stripe)</CardTitle>
+            <CardDescription>
+              Every invoice gets a payment link. When a client pays, the invoice is marked paid and the thank-you receipt goes out automatically.
+            </CardDescription>
+          </div>
+          <StatusBadge status={live && process.env.STRIPE_SECRET_KEY ? "connected" : "mock"} />
+        </CardHeader>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <CopyField label="Stripe webhook (checkout.session.completed)" value={`${base}/api/webhooks/stripe`} />
+          <StripeAccountForm disabled={disabled} accountId={integrations.stripe?.account_id ?? ""} />
+        </div>
+        {!live && <p className="text-xs text-ink-muted">In mock mode the Pay button on a payment link records a test payment. No card is charged.</p>}
+      </Card>
+
+      {qboResult && qboNotice[qboResult] ? <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm">{qboNotice[qboResult]}</div> : null}
+
+      <Card className="space-y-4">
+        <CardHeader className="mb-0">
+          <div>
+            <CardTitle>QuickBooks Online</CardTitle>
+            <CardDescription>
+              Sent invoices and recorded payments are copied to your QuickBooks company, so your books stay in step.
+              {qbo.last_sync_at ? ` Last sync ${formatDateTime(qbo.last_sync_at, workspace)}.` : ""}
+            </CardDescription>
+          </div>
+          <StatusBadge status={qboState === "live" ? "connected" : qboState === "mock" ? "mock" : "not_set"} />
+        </CardHeader>
+        <div className="flex flex-wrap items-center gap-2">
+          <QuickBooksActions connected={!!qboState} live={live} disabled={disabled} />
+          {live && !qboConfigured() && <span className="text-xs text-ink-muted">Needs QuickBooks OAuth keys on the server.</span>}
+        </div>
+        {qbo.last_error ? <p className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">Last sync failed: {qbo.last_error}</p> : null}
       </Card>
 
       <Card className="space-y-4">

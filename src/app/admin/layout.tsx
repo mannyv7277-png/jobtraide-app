@@ -10,9 +10,17 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <div className="min-h-screen">
       <header className="sidebar-gradient text-white">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-          <Link href="/admin/workspaces" className="font-semibold">
-            Platform admin
-          </Link>
+          <div className="flex items-center gap-5">
+            <Link href="/admin/workspaces" className="font-semibold">
+              Platform admin
+            </Link>
+            <Link href="/admin/workspaces" className="text-sm text-white/80 hover:text-white">
+              Workspaces
+            </Link>
+            <Link href="/admin/usage" className="text-sm text-white/80 hover:text-white">
+              AI usage
+            </Link>
+          </div>
           <Link href="/overview" className="text-sm text-white/80 hover:text-white">
             Back to app
           </Link>

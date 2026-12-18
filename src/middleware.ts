@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { encodeHint, resolveTenantHint } from "@/lib/tenant/resolve";
 
-const PUBLIC_PATHS = ["/login", "/auth", "/invite", "/portal", "/api/inngest"];
+const PUBLIC_PATHS = ["/login", "/auth", "/invite", "/portal", "/api/portal", "/api/client-errors", "/api/inngest"];
 
 export async function middleware(request: NextRequest) {
   // 1. Tenant hint from Host (custom domain / subdomain). Branding only, never data access.

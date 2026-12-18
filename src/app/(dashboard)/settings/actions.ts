@@ -196,3 +196,67 @@ export async function createInvite(_: SettingsState, form: FormData): Promise<Se
   // Email delivery arrives with the email channel (Phase 2); share the link for now.
   return { ok: true, inviteUrl: `/invite/${token}` };
 }
+
+// ---- Domains (Phase 4) ----
+
+export async function saveCustomDomain(_: SettingsState, form: FormData): Promise<SettingsState> {
+  const { workspace } = await requireManager();
+  const { setPendingCustomDomain } = await import("@/lib/domains");
+  const r = await setPendingCustomDomain(workspace.id, String(form.get("domain") ?? ""));
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/settings/domains");
+  return { ok: true };
+}
+
+export async function checkCustomDomain(): Promise<SettingsState> {
+  const { workspace } = await requireManager();
+  const { verifyCustomDomain } = await import("@/lib/domains");
+  try {
+    const r = await verifyCustomDomain(workspace.id);
+    revalidatePath("/settings/domains");
+    return r.status === "verified" ? { ok: true } : { error: r.detail ?? "Not verified yet." };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Couldn't check the domain." };
+  }
+}
+
+export async function removeCustomDomainAction(): Promise<SettingsState> {
+  const { workspace } = await requireManager();
+  const { removeCustomDomain } = await import("@/lib/domains");
+  await removeCustomDomain(workspace.id);
+  revalidatePath("/settings/domains");
+  return { ok: true };
+}
+
+export async function saveEmailDomain(_: SettingsState, form: FormData): Promise<SettingsState> {
+  const { workspace } = await requireManager();
+  const { addEmailDomain } = await import("@/lib/domains");
+  try {
+    const r = await addEmailDomain(workspace.id, String(form.get("domain") ?? ""));
+    if (!r.ok) return { error: r.error };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Couldn't add the domain." };
+  }
+  revalidatePath("/settings/domains");
+  return { ok: true };
+}
+
+export async function checkEmailDomain(): Promise<SettingsState> {
+  const { workspace } = await requireManager();
+  const { verifyEmailDomain } = await import("@/lib/domains");
+  try {
+    const r = await verifyEmailDomain(workspace.id);
+    revalidatePath("/settings/domains");
+    return r.status === "verified" ? { ok: true } : { error: "Not verified yet. DNS changes can take up to a few hours." };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Couldn't check the domain." };
+  }
+}
+
+export async function removeEmailDomainAction(): Promise<SettingsState> {
+  const { workspace } = await requireManager();
+  const { removeEmailDomain } = await import("@/lib/domains");
+  await removeEmailDomain(workspace.id);
+  revalidatePath("/settings/domains");
+  return { ok: true };
+}

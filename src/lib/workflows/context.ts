@@ -1,6 +1,7 @@
 import "server-only";
 import { formatInTimeZone } from "date-fns-tz";
 import { db, type FullWorkspace } from "@/lib/supervisor/store";
+import { invoicePortalUrl, quotePortalUrl } from "@/lib/integrations/stripe";
 import { formatMoney } from "@/lib/tenant/format";
 import { term } from "@/lib/tenant/terminology";
 import type { Ctx } from "./render";
@@ -45,6 +46,8 @@ export async function buildContext(
 ): Promise<Ctx> {
   const fmt = { currency: ws.currency, locale: ws.locale, timezone: ws.timezone };
   const money = (c: number | null | undefined) => (c == null ? "" : formatMoney(c, fmt));
+  const payLink = (inv: { payment_link_url: string | null; public_token: string | null }) =>
+    inv.payment_link_url ?? (inv.public_token ? invoicePortalUrl(ws, inv.public_token) : "");
   const s = (ws.settings ?? {}) as Record<string, unknown>;
   const q = db();
 
@@ -222,14 +225,15 @@ export async function buildContext(
         }
       : null,
     thread,
-    quote: quote ? { ...quote, total: money(quote.total_cents) } : null,
+    quote: quote ? { ...quote, total: money(quote.total_cents), link: quote.public_token ? quotePortalUrl(ws, quote.public_token) : "" } : null,
     invoice: invoice
       ? {
           ...invoice,
           balance: money(invoice.amount_cents + invoice.late_fee_cents - invoice.paid_cents),
           amount: money(invoice.amount_cents),
           due_date: invoice.due_on ? formatInTimeZone(new Date(`${invoice.due_on}T12:00:00Z`), "UTC", "MMM d") : "",
-          pay_text: invoice.payment_link_url ? `You can pay here: ${invoice.payment_link_url}` : "Reply here if you have any questions.",
+          pay_link: payLink(invoice),
+          pay_text: payLink(invoice) ? `You can pay here: ${payLink(invoice)}` : "Reply here if you have any questions.",
         }
       : null,
     job: job ? { ...job, latest_update: jobUpdate?.notes ?? "good progress today.", progress_pct: jobUpdate?.progress_pct ?? job.progress_pct } : null,
