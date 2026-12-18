@@ -61,14 +61,29 @@ const OPTIONAL = [
   "QBO_ENVIRONMENT",
 ] as const;
 
-/** Values from the shell, then .env.production (deploy) or .env.local / .env (local). */
+/**
+ * Values from .env.production when it exists (a deploy), otherwise .env.local / .env (local dev),
+ * with the shell's environment on top.
+ */
 function loadValues(): Record<string, string | undefined> {
-  const files = [".env", ".env.local", ".env.production"].filter((f) => existsSync(f));
+  const files = existsSync(".env.production") ? [".env.production"] : [".env", ".env.local"].filter((f) => existsSync(f));
   const fromFiles = Object.assign({}, ...files.map((f) => parseEnv(readFileSync(f, "utf8"))));
   return { ...fromFiles, ...process.env };
 }
 
 const values = loadValues();
+
+/**
+ * Hostnames attached to the Worker as Workers Custom Domains (Cloudflare creates the DNS record and
+ * the certificate, including for tenant hosts two levels deep). Only these hosts are touched, so
+ * other sites on the same zone keep working. WORKER_DOMAINS is a comma-separated list; it defaults
+ * to PLATFORM_ROOT_DOMAIN. Add a tenant's {slug}.{root} here to give it its own branded address.
+ * It is config, not a secret, so it is not uploaded to the Worker.
+ */
+const domains = (values.WORKER_DOMAINS || values.PLATFORM_ROOT_DOMAIN || "")
+  .split(",")
+  .map((d) => d.trim().toLowerCase())
+  .filter(Boolean);
 const secrets = Object.fromEntries(
   [...REQUIRED, ...OPTIONAL.filter((name) => (values[name] ?? "").trim() !== "")].map((name) => [
     name,
@@ -83,6 +98,7 @@ export default defineConfig({
     compatibilityDate: "2026-12-17",
     compatibilityFlags: ["nodejs_compat"],
     observability: { enabled: true },
+    ...(domains.length ? { domains } : {}),
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",

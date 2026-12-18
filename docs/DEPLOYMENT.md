@@ -13,7 +13,7 @@ The production project is **jobtraide** (ref `usabfmtclxpltkeejdxq`, us-west-1, 
    npx supabase link --project-ref <ref>
    npx supabase db push        # applies supabase/migrations in order
    ```
-2. Authentication → URL configuration: set **Site URL** to `https://app.{PLATFORM_ROOT_DOMAIN}` and add `https://*.{PLATFORM_ROOT_DOMAIN}/**` plus each tenant custom domain (`https://crm.theircompany.com/**`) to **Redirect URLs**, so magic links and invites return to the right tenant.
+2. Authentication → URL configuration: set **Site URL** to `https://{PLATFORM_ROOT_DOMAIN}` and add `https://*.{PLATFORM_ROOT_DOMAIN}/**` plus each tenant custom domain (`https://crm.theircompany.com/**`) to **Redirect URLs**, so magic links and invites return to the right tenant.
 3. Project Settings → API: copy the project URL, the anon (publishable) key and the service role key for the env file below. The service role key is server-only.
 4. Create the first platform admin: sign up once on the deployed app, then run in the SQL editor
    ```sql
@@ -22,15 +22,15 @@ The production project is **jobtraide** (ref `usabfmtclxpltkeejdxq`, us-west-1, 
 
 ## 2. Cloudflare
 
-Use a domain dedicated to the platform (e.g. `jobtraide.com`) as its own zone on the Cloudflare account. The Worker takes every request on that zone (step 5), so don't share the zone with another website.
+The platform lives on a hostname in a zone on the Cloudflare account. Production uses `jobtraide.mvpwebsites.com` (`PLATFORM_ROOT_DOMAIN`), so tenants get `{slug}.jobtraide.mvpwebsites.com`. The Worker is attached only to the hostnames you list, so other sites on the zone are untouched.
 
 1. **Deploy credentials.** My Profile → API Tokens → Create token → "Edit Cloudflare Workers" template (add Zone → Workers Routes → Edit for the zone). Note the token and the Account ID (Workers & Pages overview, right column).
 2. **Production env file.** Make a private file in `.env` format with every value from `.env.example` you use (at least the Supabase three, `NEXT_PUBLIC_APP_URL`, `PLATFORM_ROOT_DOMAIN`, `NEXT_PUBLIC_PLATFORM_NAME`, `INTEGRATIONS_MODE`, `APP_ENCRYPTION_KEY`). Keys left out stay in mock mode.
 
    | Variable | Value |
    | --- | --- |
-   | `NEXT_PUBLIC_APP_URL` | `https://app.{PLATFORM_ROOT_DOMAIN}` |
-   | `PLATFORM_ROOT_DOMAIN` | e.g. `jobtraide.com` |
+   | `NEXT_PUBLIC_APP_URL` | `https://{PLATFORM_ROOT_DOMAIN}` |
+   | `PLATFORM_ROOT_DOMAIN` | `jobtraide.mvpwebsites.com` |
    | `NEXT_PUBLIC_PLATFORM_NAME`, `PLATFORM_NAME` | name shown on the platform login page |
    | `INTEGRATIONS_MODE` | `mock` until the integrations below are connected, then `live` |
    | `APP_ENCRYPTION_KEY` | `openssl rand -base64 32` (encrypts tenant OAuth tokens; never rotate without re-connecting tenants) |
@@ -42,13 +42,13 @@ Use a domain dedicated to the platform (e.g. `jobtraide.com`) as its own zone on
 3. **GitHub secrets.** Repo → Settings → Secrets and variables → Actions → New repository secret: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and `PRODUCTION_ENV` (paste the whole env file).
 4. **Deploy.** Actions → **Deploy to Cloudflare** → Run workflow. It builds the Worker (`pnpm build:vinext`) and runs `cf deploy --prebuilt --secrets-file .env.production`. The Worker is named `jobtraide` and is reachable at `jobtraide.<account>.workers.dev` right away (that host shows the platform, not a tenant).
    From a laptop instead: put the file at `.env.production` and run `pnpm deploy:cloudflare` after `npx cf login`.
-5. **Domains and routing.** In the zone's DNS, add proxied (orange cloud) records: `AAAA {PLATFORM_ROOT_DOMAIN} 100::`, `AAAA *.{PLATFORM_ROOT_DOMAIN} 100::` and `AAAA customers.{PLATFORM_ROOT_DOMAIN} 100::`. Then Workers & Pages → jobtraide → Settings → Domains & Routes → Add route `*/*` on the zone. Universal SSL covers `{root}` and `*.{root}`. (The `*/*` route is what lets tenant custom domains reach the Worker; on a shared zone use the routes `{root}/*` and `*.{root}/*` instead and add custom hostnames' routes by hand.)
-6. **Tenant custom domains (Cloudflare for SaaS).** SSL/TLS → Custom Hostnames: enable it and set the fallback origin to `customers.{PLATFORM_ROOT_DOMAIN}`. Create an API token with Zone → SSL and Certificates → Edit for the zone and add `CF_SAAS_API_TOKEN` and `CF_SAAS_ZONE_ID` to the env file. Tenants then CNAME their domain to `customers.{root}`; Check DNS registers it and Cloudflare issues the certificate (first 100 hostnames are free). Without the token, add each verified domain under Custom Hostnames by hand.
+5. **Domains.** The deploy attaches each hostname in `WORKER_DOMAINS` (default: just `PLATFORM_ROOT_DOMAIN`) to the Worker as a Workers Custom Domain. Cloudflare creates the DNS record and a certificate for it, including two-level tenant hosts like `acme.jobtraide.mvpwebsites.com`, at no extra cost. To give a tenant its branded address, add `{slug}.{PLATFORM_ROOT_DOMAIN}` to `WORKER_DOMAINS` in `PRODUCTION_ENV` and deploy again. Tenants can always sign in on the platform host; the subdomain only brands the login page.
+6. **Tenant custom domains (later).** For a tenant's own domain (`crm.theircompany.com`) on a zone you don't own, use Cloudflare for SaaS: SSL/TLS → Custom Hostnames, fallback origin `customers.{PLATFORM_ROOT_DOMAIN}` attached to the Worker, and `CF_SAAS_API_TOKEN` / `CF_SAAS_ZONE_ID` in the env file so Check DNS registers the hostname. Until then, tenant domains are verified but need their hostname added under Custom Hostnames by hand.
 
 ## 3. Inngest
 
 1. Create an Inngest app and copy the event key and signing key into the env file.
-2. Sync the app: Inngest → Apps → Sync new app → `https://app.{PLATFORM_ROOT_DOMAIN}/api/inngest`. Re-sync after a deploy that changes background jobs.
+2. Sync the app: Inngest → Apps → Sync new app → `https://{PLATFORM_ROOT_DOMAIN}/api/inngest`. Re-sync after a deploy that changes background jobs.
 3. The crons (hourly scheduled automations, 5-minute message sweep, nightly approval expiry) are defined in code and appear after the sync.
 
 ## 4. Integrations (switch `INTEGRATIONS_MODE=live` when ready)
@@ -64,7 +64,7 @@ Use a domain dedicated to the platform (e.g. `jobtraide.com`) as its own zone on
 | **Meta lead ads** | `META_APP_SECRET`, `META_VERIFY_TOKEN`, `META_PAGE_ACCESS_TOKEN`; webhook `{app}/api/webhooks/leads/meta` (field `leadgen`). | Facebook page ID. |
 | **OpenWeatherMap** | `OPENWEATHER_API_KEY` | Latitude/longitude on Integrations. |
 
-OAuth redirect URIs use the main app host, so tenants connect Google/QuickBooks while signed in on `app.{PLATFORM_ROOT_DOMAIN}` (or set the redirect per custom domain in the provider console).
+OAuth redirect URIs use the main app host, so tenants connect Google/QuickBooks while signed in on `{PLATFORM_ROOT_DOMAIN}` (or set the redirect per custom domain in the provider console).
 
 ## 5. Monitoring
 
@@ -75,9 +75,9 @@ OAuth redirect URIs use the main app host, so tenants connect Google/QuickBooks 
 
 ## 6. Verify the deploy (Phase 4 acceptance)
 
-1. `https://app.{PLATFORM_ROOT_DOMAIN}/login` shows the platform name.
+1. `https://{PLATFORM_ROOT_DOMAIN}/login` shows the platform name.
 2. As platform admin, create two workspaces in `/admin/workspaces/new` (e.g. slugs `acme` and `bolt`).
-3. Open `https://acme.{PLATFORM_ROOT_DOMAIN}/login` and `https://bolt.{PLATFORM_ROOT_DOMAIN}/login`: each shows its own name and colors.
+3. Add `acme.{PLATFORM_ROOT_DOMAIN},bolt.{PLATFORM_ROOT_DOMAIN}` to `WORKER_DOMAINS` and deploy again. Open `https://acme.{PLATFORM_ROOT_DOMAIN}/login` and `https://bolt.{PLATFORM_ROOT_DOMAIN}/login`: each shows its own name and colors.
 4. For one tenant, add a custom domain in Settings → Domains, create the CNAME, press Check DNS, and open it: same tenant branding, valid certificate.
 5. Sign in as each owner and confirm neither can see the other's data (`pnpm check:rls` against the production database URL also verifies every table has RLS).
 6. Stripe test mode: open an invoice's payment link, pay with `4242 4242 4242 4242`, and confirm the invoice turns Paid and (with the receipt automation on) the thank-you message appears in the client's conversation.
