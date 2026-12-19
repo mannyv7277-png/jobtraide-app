@@ -200,7 +200,7 @@ const SUMMIT: TenantSpec = {
   owner: { first: "Jordan", last: "Reyes" },
   branding: {
     app_name: "Summit Ridge Builders",
-    app_subtitle: "Control centre",
+    app_subtitle: "Control center",
     logo_mark_url: null,
     colors: {
       sidebar_from: "#0B2A6B",
@@ -511,7 +511,7 @@ async function seedTenant(db: Db, spec: TenantSpec, adminUserId: string) {
       contact_id: cId,
       stage_id: stageId(stageKey),
       division_key: div.key,
-      summary: `${div.label} enquiry`,
+      summary: `${div.label} inquiry`,
       estimated_value_cents: Math.round(budget),
       budget_cents: Math.round(budget * 0.9),
       qualification_score: randInt(30, 95),
@@ -1035,6 +1035,288 @@ async function seedTenant(db: Db, spec: TenantSpec, adminUserId: string) {
     [wsId, totalRuns],
   );
   void wfId;
+
+  // Showcase extras for the full-scale tenant: a busier inbox, calendar, invoice history,
+  // reviews and a longer activity trail, so every screen looks like a working business.
+  if (spec.scale === 1) {
+    const site = preset.terminology.site_visit.toLowerCase();
+    const extraConvos: { channel: string; status: string; agent: string; needsHuman?: boolean; lines: [string, string][] }[] = [
+      {
+        channel: "sms",
+        status: "Qualifying",
+        agent: "lead_responder",
+        lines: [
+          ["in", "Hi, do you do garage conversions? Thinking of turning ours into a home office."],
+          ["ai", `We do! Garage conversions are one of our most popular projects. Is the garage attached to the house, and roughly how big is it?`],
+          ["in", "Attached, 2 car, about 400 sq ft"],
+          ["ai", "Perfect, thanks. Do you have a budget range in mind? It helps us suggest the right options."],
+        ],
+      },
+      {
+        channel: "email",
+        status: "Quote sent",
+        agent: "sequence",
+        lines: [
+          ["ai", `Hi! Your ${preset.terminology.quote.toLowerCase()} for the bathroom remodel is attached. It includes demo, new tile, a walk-in shower and a double vanity.`],
+          ["in", "Thanks! Can we swap the tub for a larger shower? What would that do to the price?"],
+          ["ai", "Great question. Swapping the tub for a larger walk-in shower usually adds $1,800 to $2,400. I've asked our estimator to send a revised price today."],
+        ],
+      },
+      {
+        channel: "whatsapp",
+        status: `${preset.terminology.site_visit} booked`,
+        agent: "scheduler",
+        lines: [
+          ["in", "Can someone come look at the deck this week?"],
+          ["ai", `Absolutely. We have openings Wednesday at 2:00 PM or Friday at 9:00 AM for a ${site}. Which works better?`],
+          ["in", "Friday 9 works"],
+          ["ai", `You're booked for Friday at 9:00 AM. Sam, our estimator, will text when he's on the way.`],
+        ],
+      },
+      {
+        channel: "sms",
+        status: "Needs you",
+        agent: "lead_responder",
+        needsHuman: true,
+        lines: [
+          ["in", "My contractor walked off the job halfway through a kitchen remodel. Can you take over an unfinished project?"],
+          ["ai", "I'm sorry to hear that. We do take over unfinished projects. I'm getting the owner to call you personally today."],
+        ],
+      },
+      {
+        channel: "google",
+        status: "New lead",
+        agent: "lead_responder",
+        lines: [
+          ["in", "Looking for a quote on a second-story addition. 3 bed 2 bath home in Daly City."],
+          ["ai", `Thanks for reaching out to ${spec.name}! Second-story additions are a specialty of ours. Have you already had plans drawn up, or would you need design help too?`],
+        ],
+      },
+      {
+        channel: "meta",
+        status: "Nurturing",
+        agent: "nurture",
+        lines: [
+          ["in", "Just browsing for now, maybe next year."],
+          ["ai", "No problem at all! I'll send a few photos of recent projects now and then. Reply any time when you're ready to talk."],
+          ["ai", "Here's a kitchen we just finished in Noe Valley. Thought you might like the layout!"],
+        ],
+      },
+      {
+        channel: "email",
+        status: "Job in progress",
+        agent: "site_ops",
+        lines: [
+          ["ai", "Today's update: drywall is hung in the kitchen and the electrician finished the rough-in. Taping starts tomorrow. 12 photos attached."],
+          ["in", "Looks great! Can we add two more outlets on the island?"],
+          ["human", "Yes, we can. I'll add it as a small change order, about $380. I'll send it over for you to sign."],
+        ],
+      },
+      {
+        channel: "sms",
+        status: "Payment reminder",
+        agent: "payments",
+        lines: [
+          ["ai", "Hi! A friendly reminder that Stage 2 is due Friday. You can pay securely here any time."],
+          ["in", "Paid it this morning, thanks!"],
+          ["ai", "Got it, thank you! A receipt is on its way to your email."],
+        ],
+      },
+      {
+        channel: "web",
+        status: "Qualifying",
+        agent: "lead_responder",
+        lines: [
+          ["in", "Website form: Need a price for replacing 14 windows, single-family home."],
+          ["ai", "Thanks for your inquiry! Are the windows standard sizes, and are you after vinyl, wood or fiberglass frames?"],
+        ],
+      },
+      {
+        channel: "sms",
+        status: "Review requested",
+        agent: "reputation",
+        lines: [
+          ["ai", `Hi! Thanks again for choosing ${spec.name}. If you were happy with your project, would you mind leaving us a quick Google review?`],
+          ["in", "Of course! You guys were amazing. Done."],
+          ["ai", "Thank you so much, that really helps a small business like ours!"],
+        ],
+      },
+      {
+        channel: "whatsapp",
+        status: "Negotiation",
+        agent: "sequence",
+        lines: [
+          ["in", "We got another quote that's about 8% lower. Any wiggle room?"],
+          ["ai", "Thanks for letting us know. Let me check with the team on what we can do and get back to you shortly."],
+        ],
+      },
+      {
+        channel: "voice",
+        status: "Missed call",
+        agent: "lead_responder",
+        lines: [
+          ["ai", `Sorry we missed your call! This is ${spec.name}. How can we help today?`],
+          ["in", "Need someone to look at water damage under the kitchen sink, it's spreading into the floor"],
+          ["ai", `That sounds urgent. I can get someone out tomorrow morning for a ${site}. Does 8:00 AM work?`],
+        ],
+      },
+    ];
+    for (const [i, c] of extraConvos.entries()) {
+      const e = enquiryRows[20 + i];
+      if (!e) break;
+      const lastAt = new Date(now.getTime() - (i * 95 + 260) * 60_000);
+      const human = c.lines.some((l) => l[0] === "human");
+      const threadId = await insert(db, "threads", {
+        workspace_id: wsId,
+        contact_id: e.contactId,
+        enquiry_id: e.id,
+        channel: c.channel === "voice" ? "sms" : c.channel,
+        status_label: c.status,
+        assigned_agent_id: agentId(c.agent),
+        unread_count: c.lines.at(-1)![0] === "in" ? 1 : 0,
+        needs_human: !!c.needsHuman,
+        last_message_at: lastAt,
+        last_message_preview: c.lines.at(-1)![1].slice(0, 120),
+        ai_enabled: !human,
+        takeover_by_user_id: human ? ownerId : null,
+      });
+      for (const [j, [who, body]] of c.lines.entries()) {
+        const at = new Date(lastAt.getTime() - (c.lines.length - 1 - j) * 6 * 60_000);
+        await insert(db, "messages", {
+          workspace_id: wsId,
+          thread_id: threadId,
+          contact_id: e.contactId,
+          direction: who === "in" ? "inbound" : "outbound",
+          channel: c.channel === "voice" ? "sms" : c.channel,
+          status: who === "in" ? "delivered" : "sent",
+          body,
+          sent_by_agent_id: who === "ai" ? agentId(c.agent) : null,
+          sent_by_user_id: who === "human" ? ownerId : null,
+          sent_at: at,
+          created_at: at,
+        });
+      }
+    }
+
+    // Calendar: upcoming site visits for leads at that stage
+    const booked = (
+      await db.query(
+        `select e.id, e.contact_id, c.full_name from enquiries e join contacts c on c.id = e.contact_id
+         where e.workspace_id = $1 and e.stage_id = $2 order by e.created_at desc limit 8`,
+        [wsId, stageId("site_visit_booked")],
+      )
+    ).rows as { id: string; contact_id: string; full_name: string }[];
+    for (const [i, b] of booked.entries()) {
+      const start = fromZonedTime(`${localDate(tz, 1 + Math.floor(i / 2))}T${i % 2 ? "14" : "09"}:00:00`, tz);
+      await insert(db, "appointments", {
+        workspace_id: wsId,
+        contact_id: b.contact_id,
+        enquiry_id: b.id,
+        kind: "site_visit",
+        title: `${preset.terminology.site_visit} · ${b.full_name}`,
+        starts_at: start,
+        ends_at: new Date(start.getTime() + 3600_000),
+        assigned_user_id: Object.values(staffIds)[1] ?? ownerId,
+        booked_by_agent_id: agentId("scheduler"),
+      });
+    }
+
+    // Invoice history: completed jobs billed and paid; a few open and part-paid
+    const completed = (
+      await db.query(
+        `select id, contact_id, contract_value_cents, completed_at from jobs where workspace_id = $1 and status = 'completed' order by completed_at desc limit 18`,
+        [wsId],
+      )
+    ).rows as { id: string; contact_id: string; contract_value_cents: string; completed_at: Date }[];
+    for (const [i, j] of completed.entries()) {
+      const amount = Math.round(Number(j.contract_value_cents) * 0.25);
+      const done = new Date(Math.min(new Date(j.completed_at).getTime(), now.getTime() - 3 * DAY));
+      const status = i === 2 ? "partially_paid" : i === 5 ? "sent" : "paid";
+      const paidCents = status === "paid" ? amount : status === "partially_paid" ? Math.round(amount / 2) : 0;
+      const id = await insert(db, "invoices", {
+        workspace_id: wsId,
+        number: `INV-${inv++}`,
+        contact_id: j.contact_id,
+        job_id: j.id,
+        stage_label: "Final payment",
+        status,
+        amount_cents: amount,
+        paid_cents: paidCents,
+        issued_on: isoDate(new Date(done.getTime() - 14 * DAY)),
+        due_on: status === "paid" ? isoDate(done) : localDate(tz, 10 + i),
+        paid_at: status === "paid" ? done : null,
+        receipt_sent_at: status === "paid" ? done : null,
+      });
+      if (paidCents)
+        await insert(db, "payments", {
+          workspace_id: wsId,
+          invoice_id: id,
+          amount_cents: paidCents,
+          method: pick(["ach", "card", "check"]),
+          received_at: status === "paid" ? done : daysAgo(4),
+        });
+    }
+
+    // Reviews
+    const reviewText: [number, string, string | null][] = [
+      [5, "Summit Ridge built our ADU and the whole thing was smooth from start to finish. Daily photo updates were a nice touch.", null],
+      [5, "On time, on budget, and the crew cleaned up every single day. Would hire again.", null],
+      [5, "Our kitchen looks incredible. Communication was fast, even on weekends.", null],
+      [4, "Great work on the bathroom. One delay on tile delivery, but they kept us in the loop.", "Thanks for the kind words! Sorry again about the tile delay, and enjoy the new bathroom."],
+      [5, "They took over a project another contractor abandoned and fixed everything. Lifesavers.", null],
+      [5, "Professional from the first call. The estimate was detailed and the final price matched it.", null],
+      [3, "Good quality, but scheduling the final walkthrough took longer than I hoped.", "Thanks for the honest feedback. We've added more walkthrough slots so this doesn't happen again."],
+      [5, "Second-story addition came out beautifully. Permits, inspections, all handled.", null],
+      [5, "Fast responses, fair pricing, and a crew that respects your home.", null],
+      [4, "Very happy with our deck. Would recommend.", null],
+    ];
+    for (const [i, [rating, body, reply]] of reviewText.entries()) {
+      const j = completed[i];
+      await insert(db, "reviews", {
+        workspace_id: wsId,
+        contact_id: j?.contact_id ?? null,
+        job_id: j?.id ?? null,
+        source: "google",
+        author_name: `${pick(FIRST)} ${pick(LAST).charAt(0)}.`,
+        rating,
+        body,
+        reply_draft: reply,
+        replied_at: reply && i !== 6 ? daysAgo(i * 4 + 1) : null,
+        created_at: daysAgo(i * 4 + 2),
+      });
+    }
+
+    // A longer activity trail over the last week
+    const trail: [string, string, string | null, string][] = [
+      ["agent", "lead.qualified", "lead_responder", `Lead Responder qualified ${n(11)} · in service area`],
+      ["agent", "appointment.booked", "scheduler", `${preset.terminology.site_visit} booked by AI · ${n(12)}`],
+      ["agent", "quote.follow_up", "sequence", `Quote follow-up sent · ${n(13)}`],
+      ["agent", "invoice.reminder_sent", "payments", `Payment reminder sent · ${spec.jobsInProgress[2]?.client ?? firstJob.client}`],
+      ["system", "invoice.paid", null, `Invoice paid by card · ${spec.jobsInProgress[4]?.client ?? firstJob.client}`],
+      ["agent", "job.update_sent", "site_ops", `Daily update sent with 9 photos · ${spec.jobsInProgress[3]?.client ?? firstJob.client}`],
+      ["agent", "review.requested", "reputation", `Asked ${n(14)} for a Google review`],
+      ["system", "review.added", null, "New 5-star Google review"],
+      ["agent", "supplier_quote.parsed", "supplier", `Read a quote from ${spec.suppliers[1] ?? supplier0} · within budget`],
+      ["user", "quote.approved", null, `${spec.owner.first} approved a ${preset.terminology.quote.toLowerCase()} for ${n(15)}`],
+      ["system", "call.text_back", "lead_responder", "Missed call texted back in 6 seconds"],
+      ["agent", "lead.nurture_step", "nurture", `Nurture message sent · ${n(16)} · day 7 of 21`],
+      ["supervisor", "supervisor.routed", null, `Supervisor routed a new Google lead to the Lead Responder`],
+      ["agent", "appointment.reminder_sent", "scheduler", `Reminder sent for tomorrow's ${site} · ${n(17)}`],
+      ["user", "job.completed", null, `${spec.staff[3]?.first ?? spec.owner.first} marked a job complete`],
+    ];
+    for (let k = 0; k < 45; k++) {
+      const [actor, action, agentKey, summary] = trail[k % trail.length]!;
+      await insert(db, "activity_logs", {
+        workspace_id: wsId,
+        actor_type: actor,
+        actor_agent_id: agentKey ? agentId(agentKey) : null,
+        actor_user_id: actor === "user" ? ownerId : null,
+        action,
+        summary,
+        created_at: new Date(now.getTime() - (240 + k * 215 + randInt(0, 90)) * 60_000),
+      });
+    }
+  }
 
   // Platform admin can see every workspace via RLS; no membership needed.
   void adminUserId;
