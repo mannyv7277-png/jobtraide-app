@@ -147,13 +147,18 @@ export async function loadPortalInvoice(token: string) {
   if (!data) return null;
   const w = data.workspaces as unknown as Record<string, unknown>;
   if (w.suspended_at || data.status === "draft" || data.status === "void") return null;
+  // Only what the portal needs leaves the workspace row: the Stripe connection and the payment
+  // options. The rest of integrations and settings holds tokens and keys the client must not see.
+  const row: Partial<typeof data> = { ...data };
+  delete row.workspaces;
+  delete row.contacts;
+  delete row.jobs;
   return {
     ws: toPortalWs(w),
-    integrations: (w.integrations ?? {}) as Record<string, unknown>,
-    // Only the payment options leave settings (the rest holds keys the client must not see).
+    integrations: { stripe: ((w.integrations ?? {}) as Record<string, unknown>).stripe } as Record<string, unknown>,
     paymentOptions: readPaymentOptions(w.settings),
     invoice: {
-      ...data,
+      ...(row as Omit<typeof data, "workspaces" | "contacts" | "jobs">),
       contact: data.contacts as unknown as { full_name: string; email: string | null } | null,
       job: data.jobs as unknown as { title: string } | null,
       balance_cents: Math.max(0, data.amount_cents + (data.late_fee_cents ?? 0) - data.paid_cents),
