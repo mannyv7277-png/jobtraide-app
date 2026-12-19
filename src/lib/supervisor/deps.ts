@@ -191,7 +191,7 @@ export function supabaseGuardDeps(): GuardDeps {
             created_by_agent_id: ctx.agentId ?? null,
           });
       }
-      await notify(ctx.workspaceId, `${name} isn't replying`, "The AI stopped messaging and flagged it for a call.", `/enquiries?t=${thread.id}`);
+      await notify(ctx.workspaceId, `${name} isn't replying`, "The AI stopped messaging and flagged it for a call.", `/inquiries?t=${thread.id}`);
       await logDecision({
         workspaceId: ctx.workspaceId,
         agentId: ctx.agentId,

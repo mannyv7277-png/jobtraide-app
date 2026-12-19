@@ -26,6 +26,11 @@ const TONE: Record<string, "default" | "success" | "warning" | "danger" | "brand
   cancelled: "default",
 };
 
+/** Display text for a status key. Keys stay as stored (e.g. "cancelled"); the UI reads US English. */
+export function statusText(status: string): string {
+  return status === "cancelled" ? "canceled" : status.replace(/_/g, " ");
+}
+
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
-  return <Badge variant={TONE[status] ?? "default"}>{label ?? status.replace(/_/g, " ")}</Badge>;
+  return <Badge variant={TONE[status] ?? "default"}>{label ?? statusText(status)}</Badge>;
 }

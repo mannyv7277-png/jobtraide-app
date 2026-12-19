@@ -14,6 +14,13 @@ const nextConfig: NextConfig = {
     // Smaller client bundles for icon and date imports.
     optimizePackageImports: ["lucide-react", "date-fns", "date-fns-tz"],
   },
+  async redirects() {
+    // The inbox moved to US spelling; old links (notifications, bookmarks) still work.
+    return [
+      { source: "/enquiries", destination: "/inquiries", permanent: true },
+      { source: "/enquiries/:path*", destination: "/inquiries/:path*", permanent: true },
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

@@ -38,7 +38,7 @@ describe("buildProvisioningCatalog", () => {
   it("provisions stages, 8 agents + supervisor, 6 rules and 18 automations", () => {
     const c = buildProvisioningCatalog("roofing", { ownerDisplayName: "Jordan" });
     expect(c.stages).toHaveLength(12);
-    expect(c.stages[0]).toMatchObject({ key: "new_enquiry", label: "New enquiry" });
+    expect(c.stages[0]).toMatchObject({ key: "new_enquiry", label: "New inquiry" });
     expect(c.stages.find((s) => s.key === "site_visit_booked")?.label).toBe("Roof inspection booked");
     expect(c.stages.filter((s) => s.is_won).map((s) => s.key)).toEqual(["won"]);
     expect(c.stages.filter((s) => s.is_lost).map((s) => s.key)).toEqual(["lost"]);

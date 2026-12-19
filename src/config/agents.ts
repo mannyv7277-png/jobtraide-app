@@ -18,7 +18,7 @@ export const AGENT_DEFAULTS: AgentDefault[] = [
   {
     key: "lead_responder",
     name: "Lead Responder",
-    description: "Replies to new enquiries and missed calls in seconds, qualifies them and books the first visit.",
+    description: "Replies to new inquiries and missed calls in seconds, qualifies them and books the first visit.",
     color: "blue",
     icon: "zap",
     model_tier: "fast",

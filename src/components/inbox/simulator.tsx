@@ -48,7 +48,7 @@ export function SimulatorButton() {
       const outcome = r.result?.outcome ?? r.result?.outcomes?.find((o) => o.result)?.result.outcome;
       toast.success(r.optedOut ? "They opted out (STOP)." : (OUTCOME[outcome ?? ""] ?? "Done."));
       setOpen(false);
-      router.push(`/enquiries?t=${r.threadId}`);
+      router.push(`/inquiries?t=${r.threadId}`);
       router.refresh();
     });
 

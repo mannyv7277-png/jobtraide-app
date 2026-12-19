@@ -30,11 +30,11 @@ export async function setEnquiryStage(enquiryId: string, stageKey: string) {
     actorType: "user",
     userId: s.user.id,
     action: "enquiry.stage_changed",
-    summary: `Moved an enquiry to ${stage.label}`,
+    summary: `Moved an inquiry to ${stage.label}`,
     entityType: "enquiry",
     entityId: enquiryId,
   });
-  revalidatePath("/enquiries");
+  revalidatePath("/inquiries");
   return { ok: true as const };
 }
 
@@ -68,6 +68,6 @@ export async function bookVisit(input: z.infer<typeof BookSchema>) {
     });
   if (error) return { ok: false as const, error: error.message };
   if (p.data.enquiryId) await setEnquiryStage(p.data.enquiryId, "site_visit_booked");
-  revalidatePath("/enquiries");
+  revalidatePath("/inquiries");
   return { ok: true as const };
 }

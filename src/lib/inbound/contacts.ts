@@ -98,6 +98,6 @@ export async function ensureOpenEnquiry(workspaceId: string, contactId: string, 
     .insert({ workspace_id: workspaceId, contact_id: contactId, stage_id: stage?.id ?? null, summary, assigned_agent_id: lead?.id ?? null })
     .select("id")
     .single();
-  if (error) throw new Error(`Could not create enquiry: ${error.message}`);
+  if (error) throw new Error(`Could not create inquiry: ${error.message}`);
   return { id: data.id, created: true };
 }

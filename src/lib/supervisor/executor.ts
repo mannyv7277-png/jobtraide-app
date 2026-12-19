@@ -254,7 +254,7 @@ export async function executeAction(action: GuardedAction, ctx: GuardContext): P
           .eq("workspace_id", wsId)
           .eq("id", action.enquiryId)
           .maybeSingle();
-        if (!enq) throw new Error("Enquiry not found");
+        if (!enq) throw new Error("Inquiry not found");
         const qualification = { ...((enq.qualification as Record<string, unknown>) ?? {}), ...action.answers };
         const patch: { qualification: NonNullable<Json>; division_key?: string } = { qualification: qualification as NonNullable<Json> };
         if (action.divisionKey && ws.divisions.some((d) => d.key === action.divisionKey)) patch.division_key = action.divisionKey;
@@ -317,7 +317,7 @@ export async function executeAction(action: GuardedAction, ctx: GuardContext): P
           })
           .select("id")
           .single();
-        await notify(wsId, `${name} needs a person`, action.reason, action.threadId ? `/enquiries?t=${action.threadId}` : undefined);
+        await notify(wsId, `${name} needs a person`, action.reason, action.threadId ? `/inquiries?t=${action.threadId}` : undefined);
         await logDecision({
           workspaceId: wsId,
           agentId: ctx.agentId,

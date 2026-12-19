@@ -29,7 +29,7 @@
       },
       "data": {
         "label": "Create CRM card",
-        "subtitle": "Stage: Enquiry",
+        "subtitle": "Stage: Inquiry",
         "config": {
           "action": "create_enquiry",
           "params": {

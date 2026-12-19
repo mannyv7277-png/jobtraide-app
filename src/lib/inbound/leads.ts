@@ -42,9 +42,9 @@ export async function handleWebsiteLead(workspaceId: string, lead: WebsiteLead, 
     zip: lead.zip,
     smsConsent: lead.sms_consent,
   });
-  const summary = lead.service ? `${label}: ${lead.service}` : `${label} enquiry`;
+  const summary = lead.service ? `${label}: ${lead.service}` : `${label} inquiry`;
   const enquiry = await ensureOpenEnquiry(workspaceId, contact.id, summary);
-  const body = [lead.service && `Service: ${lead.service}`, lead.zip && `ZIP: ${lead.zip}`, lead.message].filter(Boolean).join("\n") || `${label} enquiry`;
+  const body = [lead.service && `Service: ${lead.service}`, lead.zip && `ZIP: ${lead.zip}`, lead.message].filter(Boolean).join("\n") || `${label} inquiry`;
   const inbound = await recordInbound({ workspaceId, contactId: contact.id, channel: "web", threadChannel: channel, body, enquiryId: enquiry.id });
   await logActivity({
     workspaceId,
