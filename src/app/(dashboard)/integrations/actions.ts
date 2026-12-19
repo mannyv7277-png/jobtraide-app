@@ -195,7 +195,7 @@ const StripeSchema = z.object({
     .optional(),
 });
 
-/** Optional Stripe Connect account: payments go to the contractor's own Stripe account. */
+/** Advanced: paste an account already connected to the platform (Connect with Stripe is the normal way). */
 export async function updateStripeAccount(_: IntegrationState, form: FormData): Promise<IntegrationState> {
   const { workspace } = await requireManager();
   const parsed = StripeSchema.safeParse(Object.fromEntries(form));
@@ -203,7 +203,8 @@ export async function updateStripeAccount(_: IntegrationState, form: FormData): 
   const supabase = await createClient();
   const { data: ws } = await supabase.from("workspaces").select("integrations").eq("id", workspace.id).single();
   const integrations = (ws?.integrations ?? {}) as Record<string, unknown>;
-  const stripe = { ...((integrations.stripe as object) ?? {}), account_id: parsed.data.account_id || null };
+  // A pasted id replaces any earlier connection; its status is checked again before the next payment.
+  const stripe = { account_id: parsed.data.account_id || null, demo: false, card_payments_status: null, status_checked_at: null };
   const { error } = await supabase
     .from("workspaces")
     .update({ integrations: { ...integrations, stripe } as never })
@@ -238,4 +239,42 @@ export async function syncQuickBooksAction(): Promise<IntegrationState & { invoi
   const r = await syncAllToQuickBooks(workspace.id);
   revalidatePath("/integrations");
   return r.error ? { error: r.error } : { ok: true, invoices: r.invoices, payments: r.payments };
+}
+
+/** Mock mode only: mark Stripe connected with a demo account so the flow can be shown. */
+export async function connectStripeDemoAction(): Promise<IntegrationState> {
+  const { workspace } = await requireManager();
+  const { integrationsMode } = await import("@/lib/channels");
+  if (integrationsMode() === "live") return { error: "Use Connect with Stripe in live mode." };
+  const { connectStripeDemo } = await import("@/lib/integrations/stripe-connect");
+  await connectStripeDemo(workspace.id);
+  revalidatePath("/integrations");
+  return { ok: true };
+}
+
+/** Unlink the Stripe account in this app (the account itself stays open at Stripe). */
+export async function disconnectStripeAction(): Promise<IntegrationState> {
+  const { workspace } = await requireManager();
+  const { disconnectStripe } = await import("@/lib/integrations/stripe-connect");
+  await disconnectStripe(workspace.id);
+  revalidatePath("/integrations");
+  return { ok: true };
+}
+
+/** Other ways to pay: instructions and an optional outside payment link shown on every invoice. */
+export async function updatePaymentOptions(_: IntegrationState, form: FormData): Promise<IntegrationState> {
+  const { workspace } = await requireManager();
+  const { PaymentOptionsSchema } = await import("@/lib/payment-options");
+  const parsed = PaymentOptionsSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const supabase = await createClient();
+  const { data: ws } = await supabase.from("workspaces").select("settings").eq("id", workspace.id).single();
+  const settings = (ws?.settings ?? {}) as Record<string, unknown>;
+  const { error } = await supabase
+    .from("workspaces")
+    .update({ settings: { ...settings, payment_options: parsed.data } as never })
+    .eq("id", workspace.id);
+  if (error) return { error: "Couldn't save." };
+  revalidatePath("/integrations");
+  return { ok: true };
 }

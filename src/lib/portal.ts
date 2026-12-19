@@ -4,6 +4,7 @@ import { resolveBranding } from "@/lib/tenant/branding";
 import type { Branding } from "@/lib/tenant/types";
 import { workspaceToday } from "@/lib/tenant/format";
 import { term } from "@/lib/tenant/terminology";
+import { readPaymentOptions } from "@/lib/payment-options";
 import { db, logActivity, notify } from "@/lib/supervisor/store";
 
 /**
@@ -139,7 +140,7 @@ export async function loadPortalInvoice(token: string) {
     .from("invoices")
     .select(
       `id, number, stage_label, status, amount_cents, late_fee_cents, paid_cents, due_on, paid_at, public_token, contact_id,
-       contacts(full_name, email), jobs(title), workspaces!inner(${WS_COLS}, integrations)`,
+       contacts(full_name, email), jobs(title), workspaces!inner(${WS_COLS}, integrations, settings)`,
     )
     .eq("public_token", token)
     .maybeSingle();
@@ -149,6 +150,8 @@ export async function loadPortalInvoice(token: string) {
   return {
     ws: toPortalWs(w),
     integrations: (w.integrations ?? {}) as Record<string, unknown>,
+    // Only the payment options leave settings (the rest holds keys the client must not see).
+    paymentOptions: readPaymentOptions(w.settings),
     invoice: {
       ...data,
       contact: data.contacts as unknown as { full_name: string; email: string | null } | null,
