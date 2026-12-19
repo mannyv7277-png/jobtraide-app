@@ -33,7 +33,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <p className="text-lg font-semibold">{b.app_name}</p>
           </div>
           <h1 className="text-2xl font-semibold text-ink">Sign in</h1>
-          <p className="mb-6 mt-1 text-sm text-ink-muted">Welcome back. Sign in to your control centre.</p>
+          <p className="mb-6 mt-1 text-sm text-ink-muted">Welcome back. Sign in to your control center.</p>
           {error === "no_workspace" ? (
             <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
               Your account isn&apos;t part of a workspace yet. Ask your admin for an invite.

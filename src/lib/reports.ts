@@ -191,7 +191,7 @@ export async function buildMonthlyReport(client: Client, ws: ReportWorkspace, mo
 
 function csvCell(v: string | number | null): string {
   const s = v == null ? "" : String(v);
-  // Neutralise spreadsheet formulas, then quote.
+  // Neutralize spreadsheet formulas, then quote.
   const safe = /^[=+\-@\t\r]/.test(s) && typeof v === "string" ? `'${s}` : s;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }

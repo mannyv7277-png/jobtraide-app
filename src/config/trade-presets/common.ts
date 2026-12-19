@@ -1,6 +1,6 @@
 import type { Division, QualificationQuestion } from "./types";
 
-/** Palette used to colour divisions in charts when a preset doesn't specify one. */
+/** Palette used to color divisions in charts when a preset doesn't specify one. */
 export const DIVISION_COLORS = ["#1F5FE0", "#12A3B5", "#7C5CFF", "#F5A524", "#22B573", "#EF4444", "#0EA5E9", "#A855F7"];
 
 export function divisions(labels: Array<string | [string, Partial<Division>]>): Division[] {
@@ -38,7 +38,7 @@ export const COMMON_QUESTIONS: QualificationQuestion[] = [
 
 /** Stage template; {site_visit} is replaced with the preset term. */
 export const DEFAULT_PIPELINE_STAGES = [
-  "New enquiry",
+  "New inquiry",
   "Contacted",
   "Qualified",
   "{site_visit} booked",

@@ -105,8 +105,8 @@ export function contextBlock(ws: FullWorkspace, data: TurnData, trigger: { type:
     `- Channel: ${data.thread?.channel ?? "none"}`,
     `- Customer: ${data.contact?.full_name ?? "name unknown"}${data.contact?.zip ? `, ZIP ${data.contact.zip}` : ""}${data.contact?.source ? `, came from ${data.contact.source}` : ""}`,
     data.enquiry
-      ? `- Enquiry stage: ${data.enquiry.stage_label ?? "new"}; division: ${data.enquiry.division_key ?? "unknown"}; in service area: ${data.enquiry.in_service_area ?? "unknown"}`
-      : "- No open enquiry",
+      ? `- Inquiry stage: ${data.enquiry.stage_label ?? "new"}; division: ${data.enquiry.division_key ?? "unknown"}; in service area: ${data.enquiry.in_service_area ?? "unknown"}`
+      : "- No open inquiry",
     `- Answers so far: ${JSON.stringify(answers)}`,
     `- Qualification questions (save answers with these keys): ${questions.join(" | ") || "none"}`,
     `- Division keys: ${ws.divisions.map((d) => `${d.key} (${d.label})`).join(", ") || "none"}`,

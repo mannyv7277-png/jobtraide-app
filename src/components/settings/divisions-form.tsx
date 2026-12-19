@@ -42,7 +42,7 @@ export function DivisionsForm({ divisions, terminology, disabled }: { divisions:
     <fieldset disabled={disabled} className="grid gap-5 lg:grid-cols-2">
       <Card>
         <CardTitle>Divisions</CardTitle>
-        <CardDescription className="mt-1">Service lines used in charts, enquiries and jobs.</CardDescription>
+        <CardDescription className="mt-1">Service lines used in charts, inquiries and jobs.</CardDescription>
         <ul className="mt-4 space-y-2">
           {rows.map((d, i) => (
             <li key={i} className="flex items-center gap-2">

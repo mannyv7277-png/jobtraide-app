@@ -186,7 +186,7 @@ export default async function EnquiriesInboxPage({ searchParams }: { searchParam
   return (
     <div>
       <PageHeader
-        title="Enquiries"
+        title="Inquiries"
         description="Every conversation in one place. The AI answers; you can take over any time."
         actions={<InboxPipelineToggle active="inbox" />}
       />

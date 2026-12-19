@@ -16,7 +16,7 @@ export async function handleInboundText(input: {
   const { data: c } = await db().from("contacts").select("type").eq("id", contact.id).maybeSingle();
   const enquiry =
     contact.created || c?.type === "lead"
-      ? await ensureOpenEnquiry(input.workspaceId, contact.id, input.channel === "whatsapp" ? "WhatsApp enquiry" : "Text enquiry")
+      ? await ensureOpenEnquiry(input.workspaceId, contact.id, input.channel === "whatsapp" ? "WhatsApp inquiry" : "Text inquiry")
       : null;
   const r = await recordInbound({
     workspaceId: input.workspaceId,

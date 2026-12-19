@@ -127,7 +127,7 @@ export function BrandingForm({ branding, disabled }: { branding: Resolved; disab
             </div>
             <div className="mt-4 space-y-1 text-sm">
               <p className="rounded-xl bg-white/20 px-2.5 py-1.5">Overview</p>
-              <p className="px-2.5 py-1.5 text-white/80">Enquiries</p>
+              <p className="px-2.5 py-1.5 text-white/80">Inquiries</p>
               <p className="px-2.5 py-1.5 text-white/80">Supervisor</p>
             </div>
           </div>

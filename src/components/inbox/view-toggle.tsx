@@ -12,8 +12,8 @@ export function InboxPipelineToggle({ active }: { active: "inbox" | "pipeline" }
   );
   return (
     <div className="flex rounded-full bg-white p-1 shadow-sm">
-      {item("inbox", "/enquiries", "Inbox")}
-      {item("pipeline", "/enquiries/pipeline", "Pipeline")}
+      {item("inbox", "/inquiries", "Inbox")}
+      {item("pipeline", "/inquiries/pipeline", "Pipeline")}
     </div>
   );
 }

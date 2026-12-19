@@ -34,7 +34,7 @@ const GROUP_LABELS: Record<string, string> = {
   quote: "Quotes",
   invoice: "Invoices",
   subcontractor: "Subcontractors",
-  thread: "Enquiries",
+  thread: "Inquiries",
   workflow: "Workflows",
 };
 
@@ -78,7 +78,7 @@ export function CommandSearch({ open, setOpen }: { open: boolean; setOpen: (o: b
         <D.Overlay className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-[2px]" />
         <D.Content className="fixed left-1/2 top-[12vh] z-50 w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-2xl bg-white shadow-2xl focus:outline-none">
           <D.Title className="sr-only">Search</D.Title>
-          <D.Description className="sr-only">Search clients, jobs, quotes, invoices, subcontractors, enquiries and workflows</D.Description>
+          <D.Description className="sr-only">Search clients, jobs, quotes, invoices, subcontractors, inquiries and workflows</D.Description>
           <Command shouldFilter={false} label="Search">
             <div className="flex items-center gap-2 border-b border-slate-100 px-4">
               <Search className="size-4 text-ink-muted" />

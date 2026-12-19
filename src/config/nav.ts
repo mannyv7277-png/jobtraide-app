@@ -29,7 +29,7 @@ export const NAV: NavGroup[] = [
     items: [
       { label: "Field team", terminologyLabel: "field_team", href: "/field-team", icon: "hard-hat", badge: "crews_active" },
       { label: "Clients", href: "/clients", icon: "users", badge: "clients" },
-      { label: "Enquiries", href: "/enquiries", icon: "inbox", badge: "enquiries_unread" },
+      { label: "Inquiries", href: "/inquiries", icon: "inbox", badge: "enquiries_unread" },
       { label: "Announcements", href: "/announcements", icon: "megaphone" },
     ],
   },

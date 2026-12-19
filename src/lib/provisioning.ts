@@ -51,7 +51,11 @@ export interface ProvisioningCatalog {
   weather: { rules: Record<string, unknown> };
 }
 
+/** Stage keys are stored identifiers: a label's wording can change, its key must not. */
+const STABLE_STAGE_KEYS: Record<string, string> = { "New inquiry": "new_enquiry" };
+
 function stageKey(label: string): string {
+  if (STABLE_STAGE_KEYS[label]) return STABLE_STAGE_KEYS[label];
   return label
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")

@@ -23,7 +23,7 @@ const OP_LABEL: Record<string, string> = {
 };
 const CRM_LABEL: Record<string, string> = {
   create_contact: "Create contact",
-  create_enquiry: "Create enquiry (CRM card)",
+  create_enquiry: "Create inquiry (CRM card)",
   set_stage: "Move to stage",
   add_tag: "Add tag",
   create_task: "Create task",
