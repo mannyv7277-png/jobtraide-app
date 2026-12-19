@@ -12,11 +12,17 @@ import type { Json } from "@/types/database";
  * and fires `payment_recorded`, which runs the receipt automation. Mock mode records a test payment
  * straight from the portal so the flow can be demoed without a Stripe account.
  *
- * A workspace can take payments into its own Stripe account with Connect: set
- * integrations.stripe.account_id (acct_...). Without it, payments go to the platform account.
+ * A workspace takes payments into its own Stripe account with Connect (direct charges): the
+ * contractor presses Connect with Stripe on Integrations (see ./stripe-connect.ts), or an admin pastes
+ * an existing connected account id. Without one, payments go to the platform account.
  */
 export interface StripeConfig {
   account_id?: string | null;
+  /** Last known status of the connected account's card_payments capability (v2). */
+  card_payments_status?: "active" | "pending" | "rejected" | "restricted" | "unsupported" | null;
+  status_checked_at?: string | null;
+  /** Set by the mock-mode demo connect; never used for a real charge. */
+  demo?: boolean;
 }
 
 let client: Stripe | null | undefined;
@@ -31,6 +37,22 @@ export function stripeLive(): boolean {
 
 export function stripeConfig(ws: { integrations: Record<string, unknown> }): StripeConfig {
   return (ws.integrations?.stripe ?? {}) as StripeConfig;
+}
+
+/** The connected account a real charge should go to, or undefined for the platform account. */
+export function chargeAccount(cfg: StripeConfig): string | undefined {
+  if (!cfg.account_id || cfg.demo) return undefined;
+  return cfg.account_id;
+}
+
+/**
+ * Platform fee on payments into a connected account: STRIPE_PLATFORM_FEE_PERCENT (e.g. "1" or "0.5").
+ * 0 or unset takes no fee. Capped below the amount so a misconfiguration can't take the whole payment.
+ */
+export function platformFeeCents(amountCents: number, percent = process.env.STRIPE_PLATFORM_FEE_PERCENT): number {
+  const pct = Number(percent ?? 0);
+  if (!Number.isFinite(pct) || pct <= 0 || amountCents <= 0) return 0;
+  return Math.min(Math.round((amountCents * Math.min(pct, 50)) / 100), amountCents - 1);
 }
 
 /** Public base URL for a tenant: its custom domain, else its platform subdomain, else the app URL. */
@@ -78,7 +100,8 @@ export async function createCheckoutSession(
   if (due <= 0) throw new Error("This invoice is already paid");
   const back = invoicePortalUrl(ws, inv.public_token);
   const metadata = { workspace_id: ws.id, invoice_id: inv.id };
-  const account = stripeConfig(ws).account_id ?? undefined;
+  const account = chargeAccount(stripeConfig(ws));
+  const fee = account ? platformFeeCents(due) : 0;
   const session = await s.checkout.sessions.create(
     {
       mode: "payment",
@@ -91,7 +114,7 @@ export async function createCheckoutSession(
       customer_email: inv.contactEmail ?? undefined,
       client_reference_id: inv.id,
       metadata,
-      payment_intent_data: { metadata },
+      payment_intent_data: { metadata, ...(fee > 0 ? { application_fee_amount: fee } : {}) },
       success_url: `${back}?paid=1`,
       cancel_url: back,
     },
@@ -159,10 +182,22 @@ export async function recordInvoicePayment(args: {
   return paymentId;
 }
 
-/** Verify and parse a webhook delivery. Throws on a bad signature. */
-export function verifyStripeEvent(raw: string, signature: string | null, secret: string): Stripe.Event {
+/**
+ * Verify and parse a webhook delivery against each secret in turn (the platform endpoint and the
+ * Connect endpoint for events on connected accounts have different secrets). Throws on a bad signature.
+ */
+export function verifyStripeEvent(raw: string, signature: string | null, secrets: string | string[]): Stripe.Event {
   const s = stripe() ?? new Stripe("sk_test_signature_only");
-  return s.webhooks.constructEvent(raw, signature ?? "", secret);
+  const list = (Array.isArray(secrets) ? secrets : [secrets]).filter(Boolean);
+  let last: unknown = new Error("No webhook secret configured");
+  for (const secret of list) {
+    try {
+      return s.webhooks.constructEvent(raw, signature ?? "", secret);
+    } catch (e) {
+      last = e;
+    }
+  }
+  throw last;
 }
 
 /** Apply a verified Stripe event. Returns what happened, for the webhook log. */
@@ -174,8 +209,18 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<string> {
   const invoiceId = session.metadata?.invoice_id ?? session.client_reference_id ?? undefined;
   if (!workspaceId || !invoiceId) return "no_invoice";
   // The invoice must belong to the workspace named in the metadata.
-  const { data: inv } = await db().from("invoices").select("id").eq("workspace_id", workspaceId).eq("id", invoiceId).maybeSingle();
+  const { data: inv } = await db()
+    .from("invoices")
+    .select("id, workspaces!inner(integrations)")
+    .eq("workspace_id", workspaceId)
+    .eq("id", invoiceId)
+    .maybeSingle();
   if (!inv) return "unknown_invoice";
+  // A payment on a connected account (Connect webhook) must come from that workspace's own account.
+  if (event.account) {
+    const ws = inv.workspaces as unknown as { integrations: Record<string, unknown> | null };
+    if (stripeConfig({ integrations: ws.integrations ?? {} }).account_id !== event.account) return "wrong_account";
+  }
   const pi = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
   const id = await recordInvoicePayment({
     workspaceId,

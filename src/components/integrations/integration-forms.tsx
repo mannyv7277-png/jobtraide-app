@@ -4,6 +4,9 @@ import { useActionState, useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import {
   connectQuickBooksDemoAction,
+  connectStripeDemoAction,
+  disconnectStripeAction,
+  updatePaymentOptions,
   disconnectGoogleCalendar,
   disconnectQuickBooksAction,
   syncQuickBooksAction,
@@ -17,7 +20,7 @@ import {
   type IntegrationState,
 } from "@/app/(dashboard)/integrations/actions";
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/input";
+import { Field, Input, Textarea } from "@/components/ui/input";
 
 function useSavedToast(state: IntegrationState) {
   useEffect(() => {
@@ -199,6 +202,94 @@ export function DisconnectGoogle({ disabled }: { disabled: boolean }) {
   );
 }
 
+/** Connect with Stripe (live: Stripe-hosted onboarding; mock: a demo account) and Disconnect. */
+export function StripeConnectActions({ state, live, disabled }: { state: "none" | "pending" | "active" | "demo"; live: boolean; disabled: boolean }) {
+  const [pending, start] = useTransition();
+  const linkClass = `inline-flex h-8 items-center rounded-xl px-3 text-sm font-medium hover:opacity-90 ${disabled ? "pointer-events-none opacity-50" : ""}`;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {state === "none" ? (
+        live ? (
+          <a href="/api/integrations/stripe/start" aria-disabled={disabled} className={`${linkClass} bg-brand-primary text-brand-primary-foreground`}>
+            Connect with Stripe
+          </a>
+        ) : (
+          <Button
+            type="button"
+            size="sm"
+            disabled={disabled || pending}
+            onClick={() =>
+              start(async () => {
+                const r = await connectStripeDemoAction();
+                if (r?.error) toast.error(r.error);
+                else toast.success("Stripe connected (demo)");
+              })
+            }
+          >
+            Connect with Stripe (demo)
+          </Button>
+        )
+      ) : null}
+      {state === "pending" && live ? (
+        <a href="/api/integrations/stripe/start" aria-disabled={disabled} className={`${linkClass} bg-brand-primary text-brand-primary-foreground`}>
+          Finish Stripe setup
+        </a>
+      ) : null}
+      {state === "active" ? (
+        <a href="https://dashboard.stripe.com" target="_blank" rel="noopener noreferrer" className={`${linkClass} border border-slate-200 bg-white text-ink`}>
+          Open Stripe dashboard
+        </a>
+      ) : null}
+      {state !== "none" ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={disabled || pending}
+          onClick={() =>
+            start(async () => {
+              const r = await disconnectStripeAction();
+              if (r?.error) toast.error(r.error);
+              else toast.success("Stripe disconnected");
+            })
+          }
+        >
+          Disconnect
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+export function PaymentOptionsForm({ values, disabled }: { values: { instructions: string; link_url: string; link_label: string }; disabled: boolean }) {
+  const [state, action, pending] = useActionState(updatePaymentOptions, undefined);
+  useSavedToast(state);
+  return (
+    <form action={action} className="space-y-3">
+      <fieldset disabled={disabled} className="space-y-3">
+        <Field
+          label="Payment instructions"
+          htmlFor="pay_instructions"
+          hint="Shown on every invoice. For example: checks payable to…, Zelle to…, bank details for transfers."
+        >
+          <Textarea id="pay_instructions" name="instructions" rows={4} maxLength={1000} defaultValue={values.instructions} />
+        </Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Outside payment link (optional)" htmlFor="pay_link_url" hint="Your Square, PayPal or bank payment page">
+            <Input id="pay_link_url" name="link_url" type="url" placeholder="https://…" defaultValue={values.link_url} />
+          </Field>
+          <Field label="Button label" htmlFor="pay_link_label">
+            <Input id="pay_link_label" name="link_label" maxLength={40} placeholder="Pay with PayPal" defaultValue={values.link_label} />
+          </Field>
+        </div>
+        <Button type="submit" variant="outline" size="sm" disabled={pending}>
+          {pending ? "Saving…" : "Save"}
+        </Button>
+      </fieldset>
+    </form>
+  );
+}
+
 export function StripeAccountForm({ accountId, disabled }: { accountId: string; disabled: boolean }) {
   const [state, action, pending] = useActionState(updateStripeAccount, undefined);
   useSavedToast(state);
@@ -206,7 +297,7 @@ export function StripeAccountForm({ accountId, disabled }: { accountId: string; 
     <form action={action} className="flex items-end gap-2">
       <fieldset disabled={disabled} className="flex flex-1 items-end gap-2">
         <div className="flex-1">
-          <Field label="Your Stripe account ID (optional, Stripe Connect)" htmlFor="account_id">
+          <Field label="Connected account ID" htmlFor="account_id">
             <Input id="account_id" name="account_id" defaultValue={accountId} placeholder="acct_…" />
           </Field>
         </div>

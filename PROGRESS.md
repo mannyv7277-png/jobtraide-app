@@ -59,3 +59,11 @@ Not yet: real Twilio / Resend / Anthropic traffic (needs keys, see .env.example)
 - [x] `docs/DEPLOYMENT.md` and `docs/ONBOARDING.md`
 - [x] Acceptance tests: `tests/integration/phase4-acceptance.test.ts` (Stripe test-mode payment → paid + receipt automation, retries, partial payments, portal accept, QuickBooks ids, reports vs database totals)
 - [ ] Production deploy with two tenants on separate subdomains/custom domains: hosted Supabase project `jobtraide` is created and migrated; Cloudflare Workers setup is in the repo; waiting on the owner's Cloudflare account steps (docs/DEPLOYMENT.md §2) and the first deploy
+
+## After Phase 4 — Payment options
+
+- [x] Connect with Stripe (Accounts v2, Stripe-hosted onboarding, direct charges, Connect webhook, optional platform fee)
+- [x] Record payment for checks, cash, Zelle, bank transfers (migration 0017)
+- [x] Other ways to pay: instructions and an outside payment link on the invoice portal page
+- [x] Tests: `tests/unit/payments.test.ts`, `tests/integration/payments-acceptance.test.ts`
+- [ ] Hosted DB: apply migration 0017; production: Connect enabled on the platform Stripe account and both webhook secrets set

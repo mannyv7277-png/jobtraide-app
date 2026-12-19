@@ -3,7 +3,8 @@ import { PayButton } from "@/components/portal/pay-button";
 import { PortalNotFound, PortalShell } from "@/components/portal/portal-shell";
 import { StatusBadge } from "@/components/shared/status";
 import { integrationsMode } from "@/lib/channels";
-import { stripeLive } from "@/lib/integrations/stripe";
+import { chargeAccount, stripeConfig, stripeLive } from "@/lib/integrations/stripe";
+import { hasPaymentOptions } from "@/lib/payment-options";
 import { loadPortalInvoice } from "@/lib/portal";
 import { formatDate, formatMoney, workspaceToday } from "@/lib/tenant/format";
 
@@ -16,10 +17,14 @@ export default async function PortalInvoicePage({ params, searchParams }: { para
   const { paid } = await searchParams;
   const loaded = await loadPortalInvoice(token);
   if (!loaded) return <PortalNotFound />;
-  const { ws, invoice } = loaded;
+  const { ws, invoice, integrations, paymentOptions } = loaded;
   const money = (c: number | null | undefined) => formatMoney(c, ws);
   const overdue = invoice.status !== "paid" && !!invoice.due_on && invoice.due_on < workspaceToday(ws.timezone);
-  const canPay = invoice.balance_cents > 0 && (stripeLive() || integrationsMode() !== "live");
+  // A connected Stripe account can take cards once Stripe has activated it (unknown = older setup).
+  const stripeCfg = stripeConfig({ integrations });
+  const accountReady = !chargeAccount(stripeCfg) || stripeCfg.card_payments_status == null || stripeCfg.card_payments_status === "active";
+  const canPay = invoice.balance_cents > 0 && ((stripeLive() && accountReady) || integrationsMode() !== "live");
+  const otherWays = invoice.status !== "paid" && invoice.balance_cents > 0 && hasPaymentOptions(paymentOptions);
 
   return (
     <PortalShell ws={ws}>
@@ -74,10 +79,31 @@ export default async function PortalInvoicePage({ params, searchParams }: { para
             </p>
           ) : canPay ? (
             <PayButton token={token} label={`Pay ${money(invoice.balance_cents)}`} demo={!stripeLive()} />
-          ) : (
+          ) : otherWays ? null : (
             <p className="text-sm text-ink-muted">Online payment isn&apos;t set up yet. Contact {ws.name} to pay.</p>
           )}
         </div>
+        {otherWays ? (
+          <section aria-labelledby="other-ways" className="mt-6 border-t border-slate-200 pt-5">
+            <h2 id="other-ways" className="text-sm font-semibold text-ink">
+              {canPay ? "Other ways to pay" : "How to pay"}
+            </h2>
+            {paymentOptions.instructions ? (
+              <p className="mt-2 whitespace-pre-line text-sm text-ink-muted">{paymentOptions.instructions}</p>
+            ) : null}
+            {paymentOptions.link_url ? (
+              <a
+                href={paymentOptions.link_url}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="mt-3 inline-flex h-10 items-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-medium text-ink hover:bg-slate-50"
+              >
+                {paymentOptions.link_label ?? "Pay online"}
+              </a>
+            ) : null}
+            <p className="mt-3 text-xs text-ink-muted">Please include invoice {invoice.number} with your payment.</p>
+          </section>
+        ) : null}
       </div>
     </PortalShell>
   );

@@ -4,6 +4,7 @@ import { resolveBranding } from "@/lib/tenant/branding";
 import type { Branding } from "@/lib/tenant/types";
 import { workspaceToday } from "@/lib/tenant/format";
 import { term } from "@/lib/tenant/terminology";
+import { readPaymentOptions } from "@/lib/payment-options";
 import { db, logActivity, notify } from "@/lib/supervisor/store";
 
 /**
@@ -139,18 +140,25 @@ export async function loadPortalInvoice(token: string) {
     .from("invoices")
     .select(
       `id, number, stage_label, status, amount_cents, late_fee_cents, paid_cents, due_on, paid_at, public_token, contact_id,
-       contacts(full_name, email), jobs(title), workspaces!inner(${WS_COLS}, integrations)`,
+       contacts(full_name, email), jobs(title), workspaces!inner(${WS_COLS}, integrations, settings)`,
     )
     .eq("public_token", token)
     .maybeSingle();
   if (!data) return null;
   const w = data.workspaces as unknown as Record<string, unknown>;
   if (w.suspended_at || data.status === "draft" || data.status === "void") return null;
+  // Only what the portal needs leaves the workspace row: the Stripe connection and the payment
+  // options. The rest of integrations and settings holds tokens and keys the client must not see.
+  const row: Partial<typeof data> = { ...data };
+  delete row.workspaces;
+  delete row.contacts;
+  delete row.jobs;
   return {
     ws: toPortalWs(w),
-    integrations: (w.integrations ?? {}) as Record<string, unknown>,
+    integrations: { stripe: ((w.integrations ?? {}) as Record<string, unknown>).stripe } as Record<string, unknown>,
+    paymentOptions: readPaymentOptions(w.settings),
     invoice: {
-      ...data,
+      ...(row as Omit<typeof data, "workspaces" | "contacts" | "jobs">),
       contact: data.contacts as unknown as { full_name: string; email: string | null } | null,
       job: data.jobs as unknown as { title: string } | null,
       balance_cents: Math.max(0, data.amount_cents + (data.late_fee_cents ?? 0) - data.paid_cents),

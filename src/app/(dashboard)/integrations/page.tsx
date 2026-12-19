@@ -6,7 +6,9 @@ import {
   MetaPageForm,
   QuickBooksActions,
   RotateLeadKey,
+  PaymentOptionsForm,
   StripeAccountForm,
+  StripeConnectActions,
   TwilioForm,
   WeatherForm,
 } from "@/components/integrations/integration-forms";
@@ -16,6 +18,8 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { integrationsMode } from "@/lib/channels";
 import { googleConfigured } from "@/lib/integrations/google-calendar";
 import { qboConfig, qboConfigured, qboConnected } from "@/lib/integrations/quickbooks";
+import { readPaymentOptions } from "@/lib/payment-options";
+import { stripeConfig } from "@/lib/integrations/stripe";
 import { formatDateTime } from "@/lib/tenant/format";
 import { createClient } from "@/lib/supabase/server";
 import { canManage, requireWorkspace } from "@/lib/tenant/server";
@@ -37,8 +41,8 @@ async function baseUrl() {
 }
 
 /** Spec Screen list: provider cards with status, numbers, and webhook URLs to copy. */
-export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ google?: string; quickbooks?: string }> }) {
-  const { google: googleResult, quickbooks: qboResult } = await searchParams;
+export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ google?: string; quickbooks?: string; stripe?: string }> }) {
+  const { google: googleResult, quickbooks: qboResult, stripe: stripeResult } = await searchParams;
   const { workspace, role } = await requireWorkspace();
   const supabase = await createClient();
   const { data } = await supabase.from("workspaces").select("integrations, settings, weather, slug").eq("id", workspace.id).single();
@@ -46,7 +50,6 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
     twilio?: Record<string, string | null>;
     google_calendar?: { refresh_token_encrypted?: string; connected_email?: string | null };
     meta?: { page_id?: string | null };
-    stripe?: { account_id?: string | null };
   };
   const settings = (data?.settings ?? {}) as { email?: Record<string, string | null>; website_lead_key?: string; google_leads_key?: string };
   const weather = (data?.weather ?? {}) as { lat?: number | null; lon?: number | null; location_label?: string | null; rules?: Record<string, number> };
@@ -78,6 +81,29 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
   const ruleText = Object.entries(weather.rules ?? {})
     .filter(([k, v]) => RULE_LABEL[k] && v != null)
     .map(([k, v]) => RULE_LABEL[k]!.replace("{v}", String(v)));
+  const stripeCfg = stripeConfig({ integrations: (data?.integrations ?? {}) as Record<string, unknown> });
+  const stripeState: "none" | "pending" | "active" | "demo" = !stripeCfg.account_id
+    ? "none"
+    : stripeCfg.demo
+      ? "demo"
+      : stripeCfg.card_payments_status === "active" || stripeCfg.card_payments_status == null
+        ? "active"
+        : "pending";
+  const stripeStatus: Status =
+    stripeState === "none"
+      ? "not_set"
+      : stripeState === "demo" || !live || !process.env.STRIPE_SECRET_KEY
+        ? "mock"
+        : stripeState === "active"
+          ? "connected"
+          : "not_set";
+  const stripeNotice: Record<string, string> = {
+    connected: "Stripe is connected. Invoice payments now go to your own Stripe account.",
+    pending: "Stripe still needs a few details before you can take payments. Press Finish Stripe setup to continue.",
+    not_configured: "Stripe isn't set up on this server yet (STRIPE_SECRET_KEY and live mode).",
+    error: "Stripe didn't finish connecting. Try again.",
+  };
+  const payOptions = readPaymentOptions(data?.settings);
   const qbo = qboConfig({ integrations: (data?.integrations ?? {}) as Record<string, unknown> });
   const qboState = qboConnected(qbo);
   const qboNotice: Record<string, string> = {
@@ -241,21 +267,56 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
         </div>
       </Card>
 
+      {stripeResult && stripeNotice[stripeResult] ? (
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm">{stripeNotice[stripeResult]}</div>
+      ) : null}
+
       <Card className="space-y-4">
         <CardHeader className="mb-0">
           <div>
-            <CardTitle>Card payments (Stripe)</CardTitle>
+            <CardTitle>Card and bank payments (Stripe)</CardTitle>
             <CardDescription>
-              Every invoice gets a payment link. When a client pays, the invoice is marked paid and the thank-you receipt goes out automatically.
+              Connect your Stripe account so clients can pay invoices by card or bank transfer from their payment link. Money goes straight to your Stripe
+              account and on to your bank. No Stripe account yet? Connect with Stripe creates one in a few minutes.
             </CardDescription>
           </div>
-          <StatusBadge status={live && process.env.STRIPE_SECRET_KEY ? "connected" : "mock"} />
+          <StatusBadge status={stripeStatus} />
         </CardHeader>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <CopyField label="Stripe webhook (checkout.session.completed)" value={`${base}/api/webhooks/stripe`} />
-          <StripeAccountForm disabled={disabled} accountId={integrations.stripe?.account_id ?? ""} />
+        <div className="space-y-2">
+          {stripeState === "pending" ? (
+            <p className="text-sm text-ink-muted">Stripe is reviewing your details or needs more information before you can take payments.</p>
+          ) : null}
+          {stripeState === "active" || stripeState === "demo" ? (
+            <p className="text-sm text-ink-muted">
+              Connected{stripeState === "demo" ? " (demo)" : ""}: <span className="font-mono text-xs">{stripeCfg.account_id}</span>
+            </p>
+          ) : null}
+          <StripeConnectActions state={stripeState} live={live} disabled={disabled} />
         </div>
         {!live && <p className="text-xs text-ink-muted">In mock mode the Pay button on a payment link records a test payment. No card is charged.</p>}
+        <details className="text-sm">
+          <summary className="cursor-pointer text-ink-muted">Advanced</summary>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <CopyField label="Stripe webhook (checkout.session.completed)" value={`${base}/api/webhooks/stripe`} />
+            <StripeAccountForm disabled={disabled} accountId={stripeCfg.account_id && !stripeCfg.demo ? stripeCfg.account_id : ""} />
+          </div>
+        </details>
+      </Card>
+
+      <Card className="space-y-4">
+        <CardHeader className="mb-0">
+          <div>
+            <CardTitle>Other ways to pay</CardTitle>
+            <CardDescription>
+              Checks, Zelle, bank transfers or your own Square or PayPal link. These show on every invoice&apos;s payment page. When the money arrives, press
+              Record payment on the invoice.
+            </CardDescription>
+          </div>
+        </CardHeader>
+        <PaymentOptionsForm
+          disabled={disabled}
+          values={{ instructions: payOptions.instructions ?? "", link_url: payOptions.link_url ?? "", link_label: payOptions.link_label ?? "" }}
+        />
       </Card>
 
       {qboResult && qboNotice[qboResult] ? <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm">{qboNotice[qboResult]}</div> : null}

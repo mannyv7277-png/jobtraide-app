@@ -1937,7 +1937,10 @@ export type Database = {
           id: string;
           invoice_id: string;
           method: string | null;
+          note: string | null;
           received_at: string;
+          recorded_by: string | null;
+          reference: string | null;
           workspace_id: string;
         };
         ComputedFields: never;
@@ -1947,7 +1950,10 @@ export type Database = {
           id?: string;
           invoice_id: string;
           method?: string | null;
+          note?: string | null;
           received_at?: string;
+          recorded_by?: string | null;
+          reference?: string | null;
           workspace_id: string;
         };
         Update: {
@@ -1956,7 +1962,10 @@ export type Database = {
           id?: string;
           invoice_id?: string;
           method?: string | null;
+          note?: string | null;
           received_at?: string;
+          recorded_by?: string | null;
+          reference?: string | null;
           workspace_id?: string;
         };
         Relationships: [

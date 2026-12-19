@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { integrationsMode } from "@/lib/channels";
-import { createCheckoutSession, recordInvoicePayment, stripeLive } from "@/lib/integrations/stripe";
+import { createCheckoutSession, recordInvoicePayment, stripeConfig, stripeLive } from "@/lib/integrations/stripe";
+import { canChargeConnected } from "@/lib/integrations/stripe-connect";
 import { loadPortalInvoice } from "@/lib/portal";
 import { loadWorkspace } from "@/lib/supervisor/store";
 
@@ -20,6 +21,8 @@ export async function POST(_req: Request, { params }: { params: Promise<{ token:
   if (stripeLive()) {
     const full = await loadWorkspace(ws.id);
     if (!full) return Response.json({ ok: false, error: "Not found" }, { status: 404 });
+    if (!(await canChargeConnected(full.id, stripeConfig(full))))
+      return Response.json({ ok: false, error: "Online payment isn't set up yet." }, { status: 503 });
     try {
       const url = await createCheckoutSession(
         { ...full, custom_domain: ws.custom_domain },

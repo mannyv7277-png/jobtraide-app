@@ -23,7 +23,7 @@ For the platform team, when a contractor signs up. Takes about an hour of your t
 2. **Email:** Settings → Domains → Email sending domain. Send the client the DNS records, press Check once they're added, then set the From name and address.
 3. **Website form:** give their web person the endpoint and lead key shown on Integrations.
 4. **Google Calendar:** the owner signs in and presses Connect Google Calendar (so agents never offer busy times).
-5. **Payments:** Stripe is on for the platform; if the contractor has their own Stripe account, enter its `acct_…` id. Send yourself a test invoice link and check it shows their branding.
+5. **Payments:** the owner presses **Connect with Stripe** and finishes Stripe's onboarding (business details, ID, bank account; a few minutes). Until Stripe shows Connected, card payments are off for them. Under **Other ways to pay**, add their check, Zelle or bank-transfer instructions (and a Square or PayPal link if they use one). Show the office **Record payment** on Invoices for checks and transfers. Send yourself a test invoice link and check it shows their branding and instructions.
 6. **QuickBooks:** if they use it, the owner presses Connect QuickBooks, then Sync now. Check one invoice appears in QuickBooks.
 7. **Lead ads / weather / supplier email:** as needed (Meta page ID, location for the 6 AM weather check, suppliers write to the inbound address shown).
 8. **Custom domain (optional):** Settings → Domains → App address, e.g. `crm.theircompany.com`; they add one CNAME; press Check DNS.
