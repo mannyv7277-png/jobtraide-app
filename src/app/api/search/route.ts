@@ -66,9 +66,9 @@ export async function GET(request: NextRequest) {
     ...(threads.data ?? []).map((t) => ({
       type: "thread",
       id: t.id,
-      title: name(t.contacts) ?? "Enquiry",
+      title: name(t.contacts) ?? "Inquiry",
       subtitle: t.last_message_preview,
-      href: `/enquiries?t=${t.id}`,
+      href: `/inquiries?t=${t.id}`,
     })),
     ...(workflows.data ?? []).map((w) => ({ type: "workflow", id: w.id, title: w.name, subtitle: w.status, href: `/workflows` })),
   ];

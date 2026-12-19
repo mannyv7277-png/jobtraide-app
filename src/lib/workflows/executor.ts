@@ -485,14 +485,14 @@ async function crmAction(ex: Exec, node: WorkflowNode, cfg: Record<string, unkno
       if (ex.dryRun) return { status: "done", output: { enquiry_id: ids.enquiryId ?? "(new)", stage: params.stage_key } };
       const e = ids.enquiryId
         ? { id: ids.enquiryId, created: false }
-        : await ensureOpenEnquiry(ex.ws.id, ids.contactId, String(ex.state.trigger.payload.summary ?? "New enquiry"));
+        : await ensureOpenEnquiry(ex.ws.id, ids.contactId, String(ex.state.trigger.payload.summary ?? "New inquiry"));
       ids.enquiryId = e.id;
       if (e.created && typeof params.stage_key === "string")
         await executeGuardedAction({ type: "update_stage", enquiryId: e.id, stageKey: params.stage_key }, guardCtx(ex, agentId));
       return { status: "done", output: { enquiry_id: e.id, created: e.created } };
     }
     case "set_stage": {
-      if (!ids.enquiryId) return { status: "done", stepStatus: "skipped", output: { reason: "No enquiry" } };
+      if (!ids.enquiryId) return { status: "done", stepStatus: "skipped", output: { reason: "No inquiry" } };
       return fromGuard(
         ex,
         await executeGuardedAction({ type: "update_stage", enquiryId: ids.enquiryId, stageKey: String(params.stage_key) }, guardCtx(ex, agentId)),
@@ -530,7 +530,7 @@ async function crmAction(ex: Exec, node: WorkflowNode, cfg: Record<string, unkno
       const title = r(params.title) || node.data.label;
       const body = r(params.body);
       const link = ids.threadId
-        ? `/enquiries?t=${ids.threadId}`
+        ? `/inquiries?t=${ids.threadId}`
         : ids.quoteId
           ? "/quote-review"
           : ids.invoiceId

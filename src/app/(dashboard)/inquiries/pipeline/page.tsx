@@ -17,7 +17,7 @@ const SOURCE_LABEL: Record<string, string> = {
   whatsapp: "WhatsApp",
 };
 
-/** Enquiries by pipeline stage. The conversation inbox (Screen 7) lives at /enquiries. */
+/** Inquiries by pipeline stage. The conversation inbox (Screen 7) lives at /inquiries. */
 export default async function EnquiriesPipelinePage({ searchParams }: { searchParams: Promise<{ stage?: string }> }) {
   const sp = await searchParams;
   const { workspace: ws } = await requireWorkspace();
@@ -37,13 +37,13 @@ export default async function EnquiriesPipelinePage({ searchParams }: { searchPa
   return (
     <div>
       <PageHeader
-        title="Enquiries"
-        description={`${count ?? 0} enquiries${stage ? ` in ${stage.label}` : ""}`}
+        title="Inquiries"
+        description={`${count ?? 0} inquiries${stage ? ` in ${stage.label}` : ""}`}
         actions={<InboxPipelineToggle active="pipeline" />}
       />
       <div className="mb-4 flex gap-2 overflow-x-auto pb-1 text-sm">
         <Link
-          href="/enquiries/pipeline"
+          href="/inquiries/pipeline"
           className={cn("whitespace-nowrap rounded-full bg-white px-3 py-1.5 text-ink-muted shadow-sm", !stage && "bg-slate-900 text-white")}
         >
           All
@@ -51,7 +51,7 @@ export default async function EnquiriesPipelinePage({ searchParams }: { searchPa
         {(stages ?? []).map((s) => (
           <Link
             key={s.id}
-            href={`/enquiries/pipeline?stage=${s.key}`}
+            href={`/inquiries/pipeline?stage=${s.key}`}
             className={cn("whitespace-nowrap rounded-full bg-white px-3 py-1.5 text-ink-muted shadow-sm", stage?.id === s.id && "bg-slate-900 text-white")}
           >
             {s.label}

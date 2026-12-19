@@ -92,7 +92,7 @@ export async function availableSlots(ws: FullWorkspace, from: Date, to: Date, du
 }
 
 const needContact = (ctx: TurnContext) => (ctx.contactId ? null : { error: "No customer in this conversation" });
-const needEnquiry = (ctx: TurnContext) => (ctx.enquiryId ? null : { error: "No enquiry in this conversation" });
+const needEnquiry = (ctx: TurnContext) => (ctx.enquiryId ? null : { error: "No inquiry in this conversation" });
 
 export const TOOLS = [
   def({
@@ -114,7 +114,7 @@ export const TOOLS = [
   }),
   def({
     name: "get_lead_history",
-    description: "Get this customer's enquiries (stage, division, qualification answers) and quotes.",
+    description: "Get this customer's inquiries (stage, division, qualification answers) and quotes.",
     kind: "read",
     agents: ["lead_responder", "nurture", "sequence", "scheduler", "custom"],
     schema: z.strictObject({}),
@@ -226,7 +226,7 @@ export const TOOLS = [
   }),
   def({
     name: "update_stage",
-    description: "Move the enquiry to a pipeline stage by key (e.g. contacted, qualified, site_visit_booked, lost).",
+    description: "Move the inquiry to a pipeline stage by key (e.g. contacted, qualified, site_visit_booked, lost).",
     kind: "write",
     agents: "*",
     schema: z.strictObject({ stage_key: z.string() }),

@@ -100,7 +100,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
       {!live && (
         <div className="rounded-2xl border border-brand-ai/30 bg-brand-ai/5 px-4 py-3 text-sm">
           <span className="font-medium">Mock mode is on.</span> Messages are recorded in the app but nothing is sent to customers. Use the simulator on
-          Enquiries to try a missed call or an inbound text.
+          Inquiries to try a missed call or an inbound text.
         </div>
       )}
 
@@ -108,7 +108,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
         <CardHeader className="mb-0">
           <div>
             <CardTitle>Phone, SMS and WhatsApp (Twilio)</CardTitle>
-            <CardDescription>Calls and texts to your business number open enquiries; missed calls get an automatic text-back.</CardDescription>
+            <CardDescription>Calls and texts to your business number open inquiries; missed calls get an automatic text-back.</CardDescription>
           </div>
           <StatusBadge status={twilioStatus} />
         </CardHeader>
@@ -152,7 +152,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
           <div>
             <CardTitle>Website lead form</CardTitle>
             <CardDescription>
-              POST name, phone, email and message as JSON or a form. Each lead becomes an enquiry and the lead responder replies.
+              POST name, phone, email and message as JSON or a form. Each lead becomes an inquiry and the lead responder replies.
             </CardDescription>
           </div>
           <StatusBadge status={settings.website_lead_key ? "connected" : "not_set"} />
@@ -224,7 +224,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
         <CardHeader className="mb-0">
           <div>
             <CardTitle>Lead ads (Meta and Google)</CardTitle>
-            <CardDescription>Leads from Facebook, Instagram and Google lead forms become enquiries, just like website leads.</CardDescription>
+            <CardDescription>Leads from Facebook, Instagram and Google lead forms become inquiries, just like website leads.</CardDescription>
           </div>
           <StatusBadge status={integrations.meta?.page_id || settings.google_leads_key ? (live ? "connected" : "mock") : "not_set"} />
         </CardHeader>

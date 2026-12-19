@@ -116,7 +116,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <div className="grid gap-5 xl:grid-cols-2">
         <Card>
           <CardTitle>Leads by source</CardTitle>
-          <CardDescription className="mb-3">Where this month&apos;s enquiries came from.</CardDescription>
+          <CardDescription className="mb-3">Where this month&apos;s inquiries came from.</CardDescription>
           <Table
             caption="Leads by source"
             head={["Source", "Leads", "Share"]}

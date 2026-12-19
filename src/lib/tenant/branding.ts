@@ -22,7 +22,7 @@ export const DEFAULT_COLORS: BrandingColors = {
 export const DEFAULT_BRANDING: Required<Pick<Branding, "app_name" | "app_subtitle" | "radius" | "show_powered_by" | "powered_by_label" | "powered_by_url">> &
   Branding & { colors: BrandingColors } = {
   app_name: process.env.NEXT_PUBLIC_PLATFORM_NAME || "Job Traide",
-  app_subtitle: "Control centre",
+  app_subtitle: "Control center",
   logo_url: null,
   logo_mark_url: null,
   favicon_url: null,

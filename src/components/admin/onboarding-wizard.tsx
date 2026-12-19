@@ -43,7 +43,7 @@ export function OnboardingWizard() {
     owner_name: "",
     owner_email: "",
     branding: {
-      app_subtitle: "Control centre",
+      app_subtitle: "Control center",
       logo_mark_url: "",
       sidebar_from: DEFAULT_COLORS.sidebar_from,
       sidebar_via: DEFAULT_COLORS.sidebar_via,

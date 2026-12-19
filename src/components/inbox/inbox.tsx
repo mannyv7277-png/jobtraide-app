@@ -20,9 +20,10 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { bookVisit, setEnquiryStage } from "@/app/(dashboard)/enquiries/actions";
+import { bookVisit, setEnquiryStage } from "@/app/(dashboard)/inquiries/actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { statusText } from "@/components/shared/status";
 import { Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
 import { api } from "@/lib/api/client";
 import { createClient } from "@/lib/supabase/client";
@@ -634,7 +635,7 @@ function Details({ data, sel, onClose }: { data: InboxData; sel: NonNullable<Inb
 
       {e ? (
         <div className="space-y-2">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Enquiry</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Inquiry</p>
           <NativeSelect value={e.stageKey ?? ""} onChange={(ev) => move(ev.target.value)} disabled={busy || !data.canSend} aria-label="Stage">
             {sel.stages.map((s) => (
               <option key={s.key} value={s.key}>
@@ -690,9 +691,9 @@ function Details({ data, sel, onClose }: { data: InboxData; sel: NonNullable<Inb
         <List title="Appointments" items={sel.appointments.map((a) => `${a.title} · ${formatDateTime(a.startsAt, data.fmt)} (${a.status})`)} />
       ) : null}
       {sel.quotes.length ? (
-        <List title="Quotes" items={sel.quotes.map((q) => `${q.number} · ${formatMoney(q.totalCents, data.fmt)} (${q.status.replace(/_/g, " ")})`)} />
+        <List title="Quotes" items={sel.quotes.map((q) => `${q.number} · ${formatMoney(q.totalCents, data.fmt)} (${statusText(q.status)})`)} />
       ) : null}
-      {sel.jobs.length ? <List title="Jobs" items={sel.jobs.map((j) => `${j.title} (${j.status.replace(/_/g, " ")})`)} /> : null}
+      {sel.jobs.length ? <List title="Jobs" items={sel.jobs.map((j) => `${j.title} (${statusText(j.status)})`)} /> : null}
 
       {c ? <BookDialog open={bookOpen} onOpenChange={setBookOpen} contactId={c.id} enquiryId={e?.id ?? null} label={data.siteVisit} /> : null}
     </div>
